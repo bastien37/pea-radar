@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   type Alert, api, type Backtest, eur, type Latest, type News, type Opportunity, pct, type WalkForward, weeks,
 } from "../api";
+import { scanPercent } from "../scanProgress";
 import Tuto from "../Tuto";
 
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}`;
@@ -180,8 +181,10 @@ export default function Dashboard() {
       const latest = await api.get<Latest>("/scans/latest");
       setData(latest);
       api.get<Alert[]>("/alerts").then((a) => setAlerts(a.filter((x) => !x.read))).catch(() => undefined);
+      // Le scan est lancé automatiquement par le serveur : on surveille aussi quand rien ne tourne,
+      // pour afficher sa progression dès qu'il démarre.
       const st = latest.current?.status;
-      if (st === "pending" || st === "running") timer.current = window.setTimeout(load, 2000);
+      timer.current = window.setTimeout(load, st === "pending" || st === "running" ? 2000 : 30000);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -207,14 +210,26 @@ export default function Dashboard() {
           <h1>Actions</h1>
           <p className="muted">
             SBF 120 éligible PEA · les ETF ont <Link to="/etf">leur propre écran</Link>
-            {result?.finished_at && ` · analyse mise à jour chaque jour ouvré, dernière le ${new Date(result.finished_at).toLocaleString("fr-FR")}`}
+            {result?.finished_at && ` · analyse mise à jour chaque jour de bourse, dernière le ${new Date(result.finished_at).toLocaleString("fr-FR")}`}
           </p>
         </div>
         <div className="actions">
           <Tuto topic="opportunite" />
-          {running && <span className="muted small">{cur?.progress || "Analyse en cours…"}</span>}
         </div>
       </section>
+      {running && (
+        <div className="card scan-progress" role="status">
+          <header>
+            <strong>Analyse du jour en cours</strong>
+            <span className="muted small">{scanPercent(cur?.progress)} %</span>
+          </header>
+          <progress max={100} value={scanPercent(cur?.progress)} />
+          <p className="muted small">
+            {cur?.progress || "Démarrage…"}
+            {result && " · en attendant, les résultats affichés sont ceux de l'analyse précédente."}
+          </p>
+        </div>
+      )}
       <Validation bt={bt} wf={wf} />
       {regime && (
         <p className={`card ${regime.favorable ? "ok" : "warn"}`}>
@@ -234,7 +249,7 @@ export default function Dashboard() {
       )}
       {error && <p className="error">{error}</p>}
       {cur?.status === "failed" && <p className="error">La dernière analyse a échoué : {cur.error}</p>}
-      {!result && !running && <p className="card muted">Aucune analyse pour l'instant : elle est lancée automatiquement chaque jour ouvré, après la clôture.</p>}
+      {!result && !running && <p className="card muted">Aucune analyse pour l'instant : elle est lancée automatiquement chaque jour de bourse à partir de 9 h, tant que l'appli est ouverte.</p>}
       {result && (
         <>
           <div className="grid">{result.opportunities.map((o) => <OpportunityCard key={o.id} o={o} />)}</div>
