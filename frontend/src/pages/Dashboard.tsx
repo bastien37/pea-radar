@@ -103,6 +103,15 @@ function OpportunityCard({ o }: { o: Opportunity }) {
           <span className="muted small">stop suggéré {eur(o.stop_loss)}</span>
         </div>
       </div>
+      {d.beat_index && (
+        <p className="small beat" title="Probabilité calibrée sur l'historique du score technique (voir Simulation › Fiabilité des prédictions)">
+          Faire mieux que l'ETF CAC 40 en {d.beat_index.horizon} séances :{" "}
+          <strong className={d.beat_index.probability_pct > d.beat_index.base_rate_pct ? "pos" : "neg"}>
+            {d.beat_index.probability_pct.toLocaleString("fr-FR")} %</strong>
+          <span className="muted"> (en moyenne {d.beat_index.base_rate_pct.toLocaleString("fr-FR")} %
+            {d.beat_index.skill_pct != null && d.beat_index.skill_pct <= 0 && " · probabilité peu fiable"})</span>
+        </p>
+      )}
       <div className="bars">
         {Object.entries(o.details.subscores).map(([k, v]) => (
           <div key={k} title={`${SUB_LABELS[k]} : ${v}/100`}>

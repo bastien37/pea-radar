@@ -2,6 +2,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, eur, pct, type Portfolio, type Track, type Trade } from "../api";
 import Tuto from "../Tuto";
+import PredictionQuality from "./PredictionQuality";
 
 export default function Simulation() {
   const [pf, setPf] = useState<Portfolio | null>(null);
@@ -200,6 +201,8 @@ export default function Simulation() {
           </table>
         )}
       </div>
+
+      <PredictionQuality />
 
       <h2>Historique des ordres</h2>
       <div className="card scroll">

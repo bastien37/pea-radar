@@ -3,10 +3,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.analysis import news_eval
 from app.db import get_db
 from app.market.provider import get_provider
 from app.models import Opportunity, Scan, User
 from app.security import get_current_user
+from app.universe import BENCHMARK_ETF, INDEX_TICKER
 
 router = APIRouter(tags=["scans"])
 
@@ -84,3 +86,16 @@ def track(user: User = Depends(get_current_user), db: Session = Depends(get_db))
         if closed else None,
     }
     return {"summary": summary, "items": rows}
+
+
+@router.get("/opportunities/news-evaluation")
+def news_evaluation(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    """L'avis de l'IA sur l'actualité a-t-il prédit la performance face à l'ETF CAC 40 ?"""
+    opps = db.scalars(select(Opportunity).order_by(Opportunity.id.desc()).limit(5000)).all()
+    opps = [o for o in opps if (o.news or {}).get("status") == "ok"]
+    histories = get_provider().history(sorted({o.ticker for o in opps} | {BENCHMARK_ETF, INDEX_TICKER}))
+    bench = histories.get(BENCHMARK_ETF)
+    if bench is None or bench.empty:
+        bench = histories.get(INDEX_TICKER)
+    obs, pending = news_eval.observations(opps, histories, bench)
+    return news_eval.evaluate(obs, pending)

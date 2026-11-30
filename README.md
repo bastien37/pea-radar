@@ -125,6 +125,21 @@ dépasse 35 %, ±1 selon l'actualité, +1 en marché défavorable. Stop suggér�
 `openrouter/free` (`OPENROUTER_MODEL`), qui renvoie sentiment, confiance, synthèse, catalyseurs et
 risques. Le score est ajusté de ±10 points au plus.
 
+**Probabilité de faire mieux que l'ETF CAC 40** (`analysis/calibration.py`) : pour chaque jour de
+l'historique de chaque titre, le score technique et la réponse à « a-t-il battu l'ETF CAC 40
+(dividendes réinvestis ; l'indice avant la création de l'ETF) sur 10 à 90 séances ? ». La
+probabilité d'un score est la fréquence observée dans sa tranche de 10 points, lissée vers le taux
+moyen. Fiabilité mesurée hors échantillon sur les 5 dernières années (chaque année prédite avec ce
+que l'on savait avant elle) : score de Brier comparé à « toujours le taux moyen », et tableau
+annoncé / réalisé dans l'écran Simulation. Ne porte que sur le score technique (fondamentaux et
+actualité ne se rejouent pas).
+
+**Bilan de l'IA des actualités** (`analysis/news_eval.py`, `GET /api/opportunities/news-evaluation`) :
+chaque avis enregistré est confronté à l'écart entre le titre et l'ETF CAC 40 sur les 20 séances
+suivantes, à raison d'un avis par titre toutes les 4 semaines (fenêtres indépendantes). Verdict
+(utile, trompeur, sans effet démontré) par corrélation de rang, à partir de 60 avis dont 15
+positifs et 15 négatifs.
+
 **ETF** : huit ETF éligibles PEA (`etfs.csv`) ont leur propre écran, séparé des actions ; ils
 ne sont pas notés par le scan (voir « Écran ETF »).
 

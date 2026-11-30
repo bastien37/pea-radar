@@ -11,6 +11,7 @@ from dataclasses import asdict
 import numpy as np
 import pandas as pd
 
+from app.analysis.calibration import benchmark_forward, calibrate, predict
 from app.analysis.indicators import compute_all, sma
 from app.analysis.scoring import (
     RISK_LABELS,
@@ -28,7 +29,7 @@ from app.market.provider import get_provider
 from app.models import Opportunity, Scan, utcnow
 from app.news.fetch import fetch_headlines
 from app.news.llm import analyse_news
-from app.universe import INDEX_TICKER, load_etfs, load_universe
+from app.universe import BENCHMARK_ETF, INDEX_TICKER, load_etfs, load_universe
 
 log = logging.getLogger(__name__)
 MIN_HISTORY = 260
@@ -123,9 +124,17 @@ def select_top(ranking: list[dict], fundamentals: dict[str, dict], top_n: int,
     return picks
 
 
-def build_opportunity(row: dict, ctx: dict, pooled: pd.DataFrame) -> dict:
+def build_opportunity(row: dict, ctx: dict, pooled: pd.DataFrame, models: dict | None = None,
+                      reports: dict | None = None) -> dict:
     last, sub, study = ctx["last"], ctx["sub"], ctx["study"]
     est = estimate(row["score"], study, pooled, float(last["atr_pct"]))
+    model = (models or {}).get(est.holding_days)
+    report = (reports or {}).get(est.holding_days)
+    beat = None if model is None else {  # probabilité calibrée de battre l'ETF CAC 40
+        "probability_pct": round(predict(model, row["score"]) * 100, 1),
+        "base_rate_pct": round(model["base_rate"] * 100, 1), "horizon": est.holding_days,
+        "skill_pct": report["skill_pct"] if report else None,
+    }
     return {
         "ticker": row["ticker"], "name": row["name"], "price": row["price"],
         "price_date": last.name.strftime("%Y-%m-%d"), "score": row["score"],
@@ -145,6 +154,7 @@ def build_opportunity(row: dict, ctx: dict, pooled: pd.DataFrame) -> dict:
             "fundamental_score": row.get("fundamental_score"),
             "fundamental_parts": row.get("fundamental_parts", {}),
             "earnings_in_days": days_to_earnings(row.get("fundamentals")),
+            "beat_index": beat,
         },
     }
 
@@ -211,6 +221,9 @@ def run_scan(scan_id: int) -> None:
         if not ranking:
             raise RuntimeError("Historique insuffisant pour calculer les scores")
         market = market_regime(histories.get(INDEX_TICKER))
+        _set(scan_id, progress="Calibration des probabilités")
+        models, reports = calibrate(
+            pooled, benchmark_forward(histories.get(BENCHMARK_ETF), histories.get(INDEX_TICKER)))
 
         _set(scan_id, progress="Données fondamentales de la présélection")
         shortlist = ranking[: 2 * s.top_n]
@@ -220,7 +233,7 @@ def run_scan(scan_id: int) -> None:
         opps = []
         for i, row in enumerate(picks, 1):
             _set(scan_id, progress=f"Analyse des actualités ({i}/{len(picks)}) : {row['name']}")
-            opp = build_opportunity(row, ctx[row["ticker"]], pooled)
+            opp = build_opportunity(row, ctx[row["ticker"]], pooled, models, reports)
             headlines = fetch_headlines(row["name"], s.news_max_headlines)
             news = analyse_news(row["name"], row["ticker"], headlines)
             opps.append(apply_context(opp, news, market))
@@ -232,7 +245,8 @@ def run_scan(scan_id: int) -> None:
             scan = db.get(Scan, scan_id)
             scan.ranking = ranking
             scan.market = {"regime": market, "etfs": etf_table(histories),
-                           "issues": universe_issues(histories, ranking)}
+                           "issues": universe_issues(histories, ranking),
+                           "calibration": {str(h): r for h, r in reports.items()}}
             scan.opportunities = [Opportunity(rank=i, **o) for i, o in enumerate(opps, 1)]
             scan.status, scan.progress, scan.finished_at = "done", "Terminé", utcnow()
             db.commit()

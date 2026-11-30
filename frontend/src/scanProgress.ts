@@ -2,7 +2,8 @@
 // (voir backend/app/services/scanner.py) : les actualités, une par titre, prennent la moitié du temps.
 const STAGES: [string, number][] = [
   ["Chargement des cours", 5],
-  ["Calcul des indicateurs", 30],
+  ["Calcul des indicateurs", 25],
+  ["Calibration des probabilités", 38],
   ["Données fondamentales", 45],
 ];
 

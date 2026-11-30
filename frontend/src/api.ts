@@ -64,7 +64,24 @@ export interface Opportunity {
     earnings_in_days: number | null;
     earnings_warning: boolean;
     market_unfavorable: boolean;
+    beat_index: BeatIndex | null;
   };
+}
+
+/** Probabilité calibrée que le titre fasse mieux que l'ETF CAC 40 sur l'horizon. */
+export interface BeatIndex { probability_pct: number; base_rate_pct: number; horizon: number; skill_pct: number | null }
+
+export interface CalibrationReport {
+  horizon: number; test_years: number[]; samples: number; base_rate_pct: number;
+  brier: number; brier_naive: number; skill_pct: number;
+  table: { from_pct: number; to_pct: number; predicted_pct: number; realized_pct: number; samples: number }[];
+}
+
+export interface NewsGroup { samples: number; mean_excess_pct: number | null; beat_rate_pct: number | null }
+export interface NewsEvaluation {
+  horizon: number; samples: number; pending: number; correlation: number | null; t_stat: number | null;
+  verdict: "insuffisant" | "utile" | "trompeur" | "sans effet démontré";
+  groups: Record<"positif" | "neutre" | "négatif", NewsGroup>;
 }
 
 export interface RankRow {
@@ -88,7 +105,8 @@ export interface EtfRow {
 
 export interface ScanResult extends ScanInfo {
   opportunities: Opportunity[]; ranking: RankRow[];
-  market: { regime: Regime | null; etfs: EtfRow[]; issues: { ticker: string; name: string; reason: string }[] };
+  market: { regime: Regime | null; etfs: EtfRow[]; issues: { ticker: string; name: string; reason: string }[];
+            calibration?: Record<string, CalibrationReport> };
 }
 
 export interface Alert { id: number; kind: string; ticker: string; message: string; read: boolean; created_at: string }
