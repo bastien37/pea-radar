@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import alerts, auth, backtests, etfs, portfolio, scans, stocks
 from app.config import get_settings
-from app.db import init_db
+from app.db import fail_interrupted_jobs, init_db
 from app.security import require_csrf_header
 from app.services.scheduler import scheduler_loop
 
@@ -25,6 +25,8 @@ DOC_PATHS = ("/api/docs", "/api/openapi.json")
 async def lifespan(_: FastAPI):
     get_settings().signing_key()  # échoue tôt si la clé manque en production
     init_db()
+    if n := fail_interrupted_jobs():
+        logging.getLogger(__name__).warning("%s calcul(s) interrompu(s) marqué(s) en échec", n)
     task = asyncio.create_task(scheduler_loop()) if get_settings().scan_schedule else None
     yield
     if task:
@@ -77,6 +79,9 @@ def create_app() -> FastAPI:
         def spa(path: str) -> FileResponse:
             if path.startswith("api/"):
                 raise HTTPException(404, "Route inconnue")
+            file = (FRONT_DIST / path).resolve()  # fichiers à la racine du build (favicon…)
+            if path and file.is_file() and file.is_relative_to(FRONT_DIST.resolve()):
+                return FileResponse(file)
             return FileResponse(FRONT_DIST / "index.html")
 
     return app
