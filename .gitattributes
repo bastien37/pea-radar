@@ -1,0 +1,3 @@
+windows/*.ps1 -text
+windows/*.cmd -text
+*.ico binary

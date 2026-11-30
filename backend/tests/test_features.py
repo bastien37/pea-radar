@@ -488,3 +488,18 @@ def test_dev_secret_persists_across_restarts(tmp_path, monkeypatch):
     import pytest
     with pytest.raises(RuntimeError):
         config.Settings(secret_key=None, environment="prod", _env_file=None).signing_key()
+
+
+def test_restart_fails_jobs_left_running(auth_client):
+    """Après une mise en veille du serveur, le scan coupé ne bloque plus le scan planifié."""
+    from app.db import fail_interrupted_jobs
+
+    with SessionLocal() as db:
+        user = db.scalar(select(User))
+        db.add(Scan(user_id=user.id, status="running", trigger="scheduled"))
+        db.commit()
+    assert fail_interrupted_jobs() == 1
+    with SessionLocal() as db:
+        scan = db.scalar(select(Scan))
+        assert scan.status == "failed" and scan.finished_at is not None
+    assert fail_interrupted_jobs() == 0

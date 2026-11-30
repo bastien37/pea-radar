@@ -37,6 +37,20 @@ Pour essayer sans réseau : `DATA_PROVIDER=synthetic` (cours fictifs).
 Le schéma de la base est créé et mis à jour automatiquement au démarrage (migrations Alembic).
 Le premier scan télécharge 15 ans de cours et prend quelques minutes ; les suivants relisent la base.
 
+## Appli Windows (lancement en un clic)
+
+Double-cliquer sur `windows\Installer PEA Radar.cmd` (uv et Node.js ≥ 20 requis ; uv est installé
+s'il manque). Il installe les dépendances, compile l'interface et crée l'icône **PEA Radar** sur
+le Bureau et dans le menu Démarrer, avec **Arrêter PEA Radar**. Il propose aussi de lancer le
+serveur à l'ouverture de session, pour que le scan planifié tourne. À relancer après chaque
+`git pull`.
+
+L'icône démarre le serveur en arrière-plan (sans console, sur `127.0.0.1:8765` uniquement,
+`PEA_PORT` pour changer) puis ouvre l'appli dans sa propre fenêtre Edge. Fermer la fenêtre
+laisse tourner le serveur ; « Arrêter PEA Radar » le coupe. Configuration et base : les mêmes
+qu'en développement (`backend\.env`, `backend\pea_radar.db`). Journal :
+`%LOCALAPPDATA%\PEA Radar\serveur.log`.
+
 Production : `npm run build` puis lancer uniquement le back-end, qui sert `frontend/dist`.
 Définir `ENVIRONMENT=prod`, `SECRET_KEY`, `COOKIE_SECURE=true` et placer le tout derrière HTTPS.
 
