@@ -8,8 +8,8 @@ import { type Allocation, api, type EtfStat, eur, type Fees, type Goal, pct, typ
 import Tuto from "../Tuto";
 
 const fr = (n: number) => n.toLocaleString("fr-FR");
-const AXIS = { stroke: "#8b93a7", fontSize: 11 };
-const TIP = { contentStyle: { background: "#171b26", border: "1px solid #2a3040" } };
+const AXIS = { stroke: "#9897aa", fontSize: 11 };
+const TIP = { contentStyle: { background: "#1e1e2a", border: "1px solid #2e2d3d" } };
 const FEE_PRESETS: Record<string, { label: string; fees: Fees | null }> = {
   server: { label: "Réglage du serveur", fees: null },
   pct05: { label: "0,5 % par ordre", fees: { rate: 0.005, minimum: 0, fixed: 0 } },
@@ -224,11 +224,11 @@ export default function Etf() {
             <h3>{plan.name} : du {plan.start} au {plan.end}{plan.rebalanced && " · rééquilibré chaque année"}</h3>
             <ResponsiveContainer width="100%" height={300}>
               <AreaChart data={plan.curve}>
-                <CartesianGrid stroke="#232838" vertical={false} />
+                <CartesianGrid stroke="#28273a" vertical={false} />
                 <XAxis dataKey="date" {...AXIS} minTickGap={60} /><YAxis {...AXIS} width={60} />
                 <Tooltip {...TIP} formatter={(v) => eur(Number(v))} /><Legend />
                 <Area dataKey="value" name="Valeur du plan" stroke="#3ecf8e" fill="#3ecf8e" fillOpacity={0.15} strokeWidth={2} />
-                <Area dataKey="invested" name="Sommes versées" stroke="#8b93a7" fill="#8b93a7" fillOpacity={0.1} />
+                <Area dataKey="invested" name="Sommes versées" stroke="#9897aa" fill="#9897aa" fillOpacity={0.1} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -251,11 +251,11 @@ export default function Etf() {
               </div>
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={plan.windows.series}>
-                  <CartesianGrid stroke="#232838" vertical={false} />
+                  <CartesianGrid stroke="#28273a" vertical={false} />
                   <XAxis dataKey="start" {...AXIS} minTickGap={60} /><YAxis {...AXIS} width={50} unit=" %" />
                   <Tooltip {...TIP} formatter={(v) => pct(Number(v))} labelFormatter={(l) => `Départ en ${l}`} />
                   <ReferenceLine y={0} stroke="#f0616d" strokeDasharray="4 4" />
-                  <Line dataKey="pct" name="Gain à l'arrivée" stroke="#4da3ff" dot={false} strokeWidth={2} />
+                  <Line dataKey="pct" name="Gain à l'arrivée" stroke="#9cb4e8" dot={false} strokeWidth={2} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

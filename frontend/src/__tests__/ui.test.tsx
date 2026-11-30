@@ -36,16 +36,19 @@ describe("Tuto", () => {
 });
 
 describe("Connexion", () => {
-  it("masque la création de compte quand les inscriptions sont fermées", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(200, { registration_open: false })));
+  it("demande un compte et affiche le message du serveur", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(201, { detail: "Compte créé. Confirmez votre adresse." })));
     render(<Login onAuth={() => undefined} />);
-    await waitFor(() => expect(fetch).toHaveBeenCalled());
-    expect(screen.queryByRole("button", { name: "Créer un compte" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Demander un compte" }));
+    await userEvent.type(screen.getByLabelText(/E-mail/), "a@b.fr");
+    await userEvent.type(screen.getByLabelText(/Mot de passe/), "un-mot-de-passe-long");
+    await userEvent.click(screen.getByRole("button", { name: "Demander un compte" }));
+    expect(await screen.findByText("Compte créé. Confirmez votre adresse.")).toBeTruthy();
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/auth/register");
   });
 
   it("connecte l'utilisateur et affiche une erreur d'identifiants", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(json(200, { registration_open: false }))
       .mockResolvedValueOnce(json(401, { detail: "Identifiants invalides" }))
       .mockResolvedValueOnce(json(200, { id: 1, email: "a@b.fr" }));
     vi.stubGlobal("fetch", fetchMock);
@@ -58,6 +61,6 @@ describe("Connexion", () => {
     expect(onAuth).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Se connecter" }));
     await waitFor(() => expect(onAuth).toHaveBeenCalledWith({ id: 1, email: "a@b.fr" }));
-    expect(fetchMock.mock.calls[2][0]).toBe("/api/auth/login");
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/auth/login");
   });
 });

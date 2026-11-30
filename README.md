@@ -30,16 +30,35 @@ développement refuse de démarrer.
 Sous Windows PowerShell : une commande par ligne (`&&` n'existe pas en 5.1), `Copy-Item` à la
 place de `cp`, et `npm.cmd` si la stratégie d'exécution bloque `npm`.
 
-Le premier compte créé depuis l'écran de connexion est le seul autorisé
-(`ALLOW_REGISTRATION=true` pour en ouvrir d'autres).
+Comptes : chacun s'inscrit depuis l'écran de connexion, confirme son adresse par e-mail, puis
+attend que l'administrateur (`ADMIN_EMAIL`) valide la demande dans l'écran « Comptes ».
+`ALLOWED_EMAILS` (liste séparée par des virgules) restreint qui peut faire une demande.
+En développement sans SMTP, les liens envoyés par e-mail s'affichent dans les journaux du serveur.
 Pour essayer sans réseau : `DATA_PROVIDER=synthetic` (cours fictifs).
 
 Le schéma de la base est créé et mis à jour automatiquement au démarrage (migrations Alembic).
-Le premier scan télécharge 15 ans de cours et prend quelques minutes ; les suivants relisent la base.
+L'analyse (le « scan ») est commune à tous les utilisateurs et n'est plus lancée depuis
+l'interface : `cd backend && uv run python -m app.daily_scan`. Le premier scan télécharge 15 ans de
+cours et prend quelques minutes ; les suivants relisent la base.
 
 Production : `npm run build` puis lancer uniquement le back-end, qui sert `frontend/dist`.
 Définir `ENVIRONMENT=prod`, `SECRET_KEY`, `COOKIE_SECURE=true` et placer le tout derrière HTTPS.
 
+### alwaysdata
+
+1. Site de type **Programme utilisateur**, répertoire `backend`, commande :
+   `.venv/bin/uvicorn app.main:app --host $IP --port $PORT --proxy-headers --forwarded-allow-ips '*'`
+   (un seul processus : le limiteur de tentatives de connexion vit en mémoire).
+   `--proxy-headers` est indispensable : sans lui, toutes les requêtes semblent venir du proxy
+   d'alwaysdata, et 20 mots de passe erronés en 5 minutes, tous visiteurs confondus, bloqueraient
+   la connexion de tout le monde.
+2. `.env` dans `backend/` : `ENVIRONMENT=prod`, `SECRET_KEY`, `COOKIE_SECURE=true`,
+   `APP_URL=https://<votre site>`, `ADMIN_EMAIL`, `OPENROUTER_API_KEY` et `SMTP_*` (indispensable :
+   confirmation d'adresse, mot de passe oublié, alertes).
+3. **Tâche planifiée** (Avancé › Tâches planifiées), type commande, fréquence `30 18 * * 1-5` :
+   `cd $HOME/pea-radar/backend && .venv/bin/python -m app.daily_scan`.
+   En cas d'échec, l'administrateur reçoit un e-mail.
+4. La base SQLite (`backend/pea_radar.db`) est incluse dans les sauvegardes quotidiennes d'alwaysdata.
 Docker : créer un `.env` à la racine (`SECRET_KEY`, `OPENROUTER_API_KEY`), puis
 `docker compose up -d --build` et ouvrir http://localhost:8000. Voir `docker-compose.yml` pour
 l'option PostgreSQL.
@@ -59,15 +78,16 @@ backend/   FastAPI, SQLAlchemy, Alembic, environnement uv
   app/analysis/   indicators.py, scoring.py (score, risque, estimation), backtest.py
   app/market/     provider.py (sources de cours, repli, stockage), fundamentals.py
   app/news/       flux RSS Google Actualités + analyse OpenRouter
-  app/services/   scanner, simulation, alerts (alertes + suivi auto), scheduler, backtester
+  app/services/   scanner, simulation, alerts (alertes + suivi auto), backtester
   app/data/       sbf120.csv (univers, secteurs, éligibilité), etfs.csv (ETF éligibles)
   migrations/     migrations Alembic
 ```
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| POST | `/api/auth/register`, `/login`, `/logout` | session par cookie httpOnly |
-| POST | `/api/scans` | lance un scan en tâche de fond |
+| POST | `/api/auth/register`, `/login`, `/logout` | session par cookie httpOnly, prolongée à chaque requête |
+| GET/POST | `/api/auth/verify`, `/forgot`, `/reset`, `/delete` | confirmation d'adresse, mot de passe oublié, suppression du compte |
+| GET/POST | `/api/admin/users`, `/{id}/approve`, `/{id}/reject` | validation des comptes (administrateur) |
 | GET | `/api/scans/latest` | progression + dernier résultat (top, classement, marché, ETF) |
 | GET | `/api/stocks/{ticker}` | séries cours / indicateurs pour les graphiques |
 | GET | `/api/opportunities/track` | pertinence des recommandations passées |
@@ -156,8 +176,8 @@ fondamentaux et actualités non rejoués, exécution sans décalage de cours.
 - **Suivi automatique** (à activer dans l'écran Simulation) : après chaque scan, vend les
   positions arrivées au stop, à l'objectif ou à l'échéance, puis achète les meilleures
   opportunités à parts égales (`AUTO_FOLLOW_POSITIONS`).
-- **Scan planifié** : `SCAN_SCHEDULE=18:30` lance un scan chaque jour ouvré (heure de Paris),
-  tant que le serveur tourne.
+- **Scan quotidien** : `python -m app.daily_scan`, lancé par une tâche planifiée (cron), produit
+  l'analyse commune puis applique alertes et suivi automatique à chaque compte validé.
 - **Alertes** : nouvelles entrées dans le top, positions au stop / à l'objectif / à l'échéance,
   opérations du suivi automatique. Visibles dans l'application, et envoyées par e-mail si
   `SMTP_*` est renseigné.

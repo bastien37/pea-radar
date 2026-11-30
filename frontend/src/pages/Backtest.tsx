@@ -5,7 +5,7 @@ import Tuto from "../Tuto";
 import WalkForward from "./WalkForward";
 
 const fr = (n: number) => n.toLocaleString("fr-FR");
-const COLORS = ["#3ecf8e", "#4da3ff", "#f5a524"];
+const COLORS = ["#3ecf8e", "#9cb4e8", "#f5a524"];
 const DEFAULTS: BacktestParams = {
   years: 10, positions: 5, holding_days: 40, stop_atr: 2, min_score: 60,
   rebalance_days: 5, max_per_sector: 2, market_filter: true,
@@ -115,10 +115,10 @@ export default function Backtest() {
             <h3>Évolution d'un capital de 100</h3>
             <ResponsiveContainer width="100%" height={320}>
               <LineChart data={r.curve}>
-                <CartesianGrid stroke="#232838" vertical={false} />
-                <XAxis dataKey="date" stroke="#8b93a7" fontSize={11} minTickGap={60} />
-                <YAxis stroke="#8b93a7" fontSize={11} width={50} domain={["auto", "auto"]} />
-                <Tooltip contentStyle={{ background: "#171b26", border: "1px solid #2a3040" }} />
+                <CartesianGrid stroke="#28273a" vertical={false} />
+                <XAxis dataKey="date" stroke="#9897aa" fontSize={11} minTickGap={60} />
+                <YAxis stroke="#9897aa" fontSize={11} width={50} domain={["auto", "auto"]} />
+                <Tooltip contentStyle={{ background: "#1e1e2a", border: "1px solid #2e2d3d" }} />
                 <Legend />
                 {names.map((n, i) => (
                   <Line key={n} dataKey={n} stroke={COLORS[i % COLORS.length]} dot={false}

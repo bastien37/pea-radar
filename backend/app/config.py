@@ -2,7 +2,6 @@
 
 import logging
 import os
-import re
 import secrets
 from functools import lru_cache
 from pathlib import Path
@@ -16,7 +15,9 @@ DEV_SECRET_FILE = Path(__file__).resolve().parents[1] / ".secret_key"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # « SMTP_PORT= » laissé vide équivaut à une ligne absente : la valeur par défaut s'applique.
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore",
+                                      env_ignore_empty=True)
 
     environment: Literal["dev", "prod"] = "dev"
     database_url: str = "sqlite:///./pea_radar.db"
@@ -26,7 +27,9 @@ class Settings(BaseSettings):
     access_token_minutes: int = 60
     cookie_secure: bool = False  # mettre true derrière HTTPS
     cors_origins: list[str] = ["http://localhost:5173"]
-    allow_registration: bool = False  # le tout premier compte peut toujours être créé
+    admin_email: str = ""  # ce compte valide les inscriptions des autres
+    allowed_emails: str = ""  # e-mails autorisés à s'inscrire, séparés par des virgules ; vide = tous
+    app_url: str = "http://localhost:5173"  # adresse publique, pour les liens envoyés par e-mail
     login_max_attempts: int = 5
     login_window_seconds: int = 300
 
@@ -44,7 +47,7 @@ class Settings(BaseSettings):
     earnings_warning_days: int = 10
 
     # --- Automatisation ---
-    scan_schedule: str = ""  # « HH:MM » heure de Paris, jours ouvrés ; vide = désactivé
+    max_running_backtests: int = Field(default=2, ge=1)  # tous utilisateurs confondus
     auto_follow_positions: int = Field(default=5, ge=1, le=20)
     smtp_host: str = ""
     smtp_port: int = 587
@@ -74,19 +77,16 @@ class Settings(BaseSettings):
     def _empty_is_none(cls, v):
         return v or None  # « CLE= » dans le .env équivaut à une clé absente
 
-    @field_validator("scan_schedule")
-    @classmethod
-    def _check_schedule(cls, v: str) -> str:
-        if v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
-            raise ValueError("SCAN_SCHEDULE attend le format HH:MM")
-        return v
-
     @field_validator("secret_key")
     @classmethod
     def _check_secret(cls, v: SecretStr | None) -> SecretStr | None:
         if v is not None and len(v.get_secret_value()) < 32:
             raise ValueError("SECRET_KEY doit contenir au moins 32 caractères")
         return v
+
+    def allowed(self, email: str) -> bool:
+        allowed = {e.strip().lower() for e in self.allowed_emails.split(",") if e.strip()}
+        return not allowed or email in allowed or email == self.admin_email.lower()
 
     def signing_key(self) -> str:
         if self.secret_key is None:

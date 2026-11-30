@@ -3,7 +3,7 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import { api, pct, type WalkForward as Wf } from "../api";
 
 const fr = (n: number) => n.toLocaleString("fr-FR");
-const COLORS = ["#3ecf8e", "#4da3ff", "#c678dd", "#f0616d", "#e6e9f0", "#8b93a7", "#f5a524"];
+const COLORS = ["#3ecf8e", "#9cb4e8", "#c3a6f5", "#f0616d", "#ededf3", "#9897aa", "#f5a524"];
 
 export default function WalkForward() {
   const [wf, setWf] = useState<Wf | null>(null);
@@ -92,10 +92,10 @@ export default function WalkForward() {
             <h3>Capital de 100 sur les années de test</h3>
             <ResponsiveContainer width="100%" height={320}>
               <LineChart data={r.curve}>
-                <CartesianGrid stroke="#232838" vertical={false} />
-                <XAxis dataKey="date" stroke="#8b93a7" fontSize={11} minTickGap={60} />
-                <YAxis stroke="#8b93a7" fontSize={11} width={50} domain={["auto", "auto"]} />
-                <Tooltip contentStyle={{ background: "#171b26", border: "1px solid #2a3040" }} />
+                <CartesianGrid stroke="#28273a" vertical={false} />
+                <XAxis dataKey="date" stroke="#9897aa" fontSize={11} minTickGap={60} />
+                <YAxis stroke="#9897aa" fontSize={11} width={50} domain={["auto", "auto"]} />
+                <Tooltip contentStyle={{ background: "#1e1e2a", border: "1px solid #2e2d3d" }} />
                 <Legend />
                 {names.map((n, i) => (
                   <Line key={n} dataKey={n} stroke={COLORS[i % COLORS.length]} dot={false}

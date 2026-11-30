@@ -19,4 +19,4 @@ RUN useradd --system --uid 10001 pea && mkdir /data && chown pea /data
 USER pea
 ENV ENVIRONMENT=prod DATABASE_URL=sqlite:////data/pea_radar.db
 EXPOSE 8000
-CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

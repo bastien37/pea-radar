@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -42,6 +42,12 @@ def _launch(kind: str, params: dict, tasks: BackgroundTasks, user: User, db: Ses
         if utcnow() - started < timedelta(minutes=20):
             raise HTTPException(status.HTTP_409_CONFLICT, "Un calcul est déjà en cours")
         bt.status, bt.error = "failed", "Backtest interrompu"
+    running = db.scalar(select(func.count(Backtest.id)).where(
+        Backtest.status.in_(("pending", "running")),
+        Backtest.started_at >= utcnow() - timedelta(minutes=20)))
+    if running >= get_settings().max_running_backtests:  # calculs lourds, serveur partagé
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
+                            "Le serveur est occupé par d'autres calculs, réessayez dans quelques minutes")
     bt = Backtest(user_id=user.id, kind=kind,
                   params={**params, "fee_rate": get_settings().order_fee_rate})
     db.add(bt)

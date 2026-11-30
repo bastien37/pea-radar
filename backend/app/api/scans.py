@@ -1,18 +1,14 @@
-from datetime import timedelta
-
 import numpy as np
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.market.provider import get_provider
-from app.models import Opportunity, Scan, User, utcnow
+from app.models import Opportunity, Scan, User
 from app.security import get_current_user
-from app.services.scanner import run_scan
 
 router = APIRouter(tags=["scans"])
-STALE = timedelta(minutes=20)
 
 
 def _opp_out(o: Opportunity) -> dict:
@@ -38,30 +34,10 @@ def _scan_out(scan: Scan, full: bool = True) -> dict:
     return out
 
 
-def _as_utc(dt):
-    return dt if dt.tzinfo else dt.replace(tzinfo=utcnow().tzinfo)
-
-
-@router.post("/scans", status_code=status.HTTP_202_ACCEPTED)
-def start_scan(tasks: BackgroundTasks, user: User = Depends(get_current_user),
-               db: Session = Depends(get_db)) -> dict:
-    active = db.scalars(select(Scan).where(Scan.user_id == user.id,
-                                           Scan.status.in_(("pending", "running")))).all()
-    for scan in active:
-        if utcnow() - _as_utc(scan.started_at) < STALE:
-            raise HTTPException(status.HTTP_409_CONFLICT, "Un scan est déjà en cours")
-        scan.status, scan.error = "failed", "Scan interrompu"
-    scan = Scan(user_id=user.id)
-    db.add(scan)
-    db.commit()
-    tasks.add_task(run_scan, scan.id)
-    return _scan_out(scan, full=False)
-
-
 @router.get("/scans/latest")
 def latest_scan(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """Dernier scan (pour suivre la progression) et dernier scan terminé (pour l'affichage)."""
-    q = select(Scan).where(Scan.user_id == user.id).order_by(Scan.id.desc())
+    """Dernier scan (commun à tous) et dernier scan terminé (pour l'affichage)."""
+    q = select(Scan).order_by(Scan.id.desc())
     last = db.scalar(q)
     done = db.scalar(q.where(Scan.status == "done"))
     return {"current": _scan_out(last, full=False) if last else None,
@@ -72,8 +48,7 @@ def latest_scan(user: User = Depends(get_current_user), db: Session = Depends(ge
 def track(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """Confronte chaque recommandation passée à ce que le cours a réellement fait ensuite."""
     opps = db.scalars(
-        select(Opportunity).join(Scan).where(Scan.user_id == user.id)
-        .order_by(Opportunity.id.desc()).limit(200)
+        select(Opportunity).order_by(Opportunity.id.desc()).limit(200)
     ).all()
     histories = get_provider().history(sorted({o.ticker for o in opps}))
     rows, seen = [], set()

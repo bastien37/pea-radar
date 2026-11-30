@@ -1,15 +1,15 @@
 """Migrations, cours en base, alertes, suivi automatique, planificateur, fiscalité, backtest."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import pandas as pd
 from sqlalchemy import create_engine, inspect, select, text
 
 from app.config import get_settings
+from app.daily_scan import daily_scan
 from app.db import Base, SessionLocal, engine
 from app.market.provider import StoredProvider, SyntheticProvider, get_provider
 from app.models import Alert, Position, Scan, User
-from app.services import scheduler
 from app.services import simulation as sim
 from app.services.alerts import after_scan
 
@@ -78,7 +78,7 @@ def test_etfs_tradable_but_not_ranked(auth_client):
     assert any(s["ticker"] == "CW8.PA" and s["is_etf"] for s in stocks)
     order = {"ticker": "CW8.PA", "side": "buy", "quantity": 1}
     assert auth_client.post("/api/portfolio/orders", json=order).status_code == 201
-    auth_client.post("/api/scans")
+    daily_scan()
     result = auth_client.get("/api/scans/latest").json()["result"]
     assert all(r["ticker"] != "CW8.PA" for r in result["ranking"])
     assert {e["ticker"] for e in result["market"]["etfs"]} >= {"CW8.PA", "CAC.PA"}
@@ -86,7 +86,7 @@ def test_etfs_tradable_but_not_ranked(auth_client):
 
 
 def test_scan_applies_sector_cap_and_fundamentals(auth_client):
-    auth_client.post("/api/scans")
+    daily_scan()
     opps = auth_client.get("/api/scans/latest").json()["result"]["opportunities"]
     sectors = [o["sector"] for o in opps]
     assert max(sectors.count(s) for s in set(sectors)) <= get_settings().max_per_sector
@@ -111,7 +111,7 @@ def test_tax_before_and_after_five_years(auth_client):
 
 
 def test_manual_buy_inherits_plan_and_triggers_alert(auth_client):
-    auth_client.post("/api/scans")
+    daily_scan()
     top = auth_client.get("/api/scans/latest").json()["result"]["opportunities"][0]
     order = {"ticker": top["ticker"], "side": "buy", "quantity": 1}
     pos = auth_client.post("/api/portfolio/orders", json=order).json()["positions"][0]
@@ -135,7 +135,7 @@ def test_auto_follow_buys_top_and_sells_triggered(auth_client, monkeypatch):
     assert auth_client.post("/api/portfolio/settings", json={"auto_follow": True}).json()["auto_follow"]
     monkeypatch.setattr("app.services.scanner.market_regime",
                         lambda _: {"favorable": True, "index": "CAC 40"})
-    auth_client.post("/api/scans")
+    daily_scan()
     pf = auth_client.get("/api/portfolio").json()
     n = get_settings().auto_follow_positions
     assert len(pf["positions"]) == n and pf["cash"] >= 0
@@ -157,28 +157,10 @@ def test_auto_follow_does_not_buy_in_bear_market(auth_client, monkeypatch):
     auth_client.post("/api/portfolio/settings", json={"auto_follow": True})
     monkeypatch.setattr("app.services.scanner.market_regime",
                         lambda _: {"favorable": False, "index": "CAC 40"})
-    auth_client.post("/api/scans")
+    daily_scan()
     assert auth_client.get("/api/portfolio").json()["positions"] == []
     opps = auth_client.get("/api/scans/latest").json()["result"]["opportunities"]
     assert all(o["details"]["market_unfavorable"] for o in opps)
-
-
-def test_scheduler_runs_once_per_weekday(auth_client, monkeypatch):
-    monday = datetime(2026, 11, 16, 19, 0, tzinfo=scheduler.PARIS)
-    assert scheduler.due_scans(monday) == []  # planification désactivée par défaut
-    monkeypatch.setattr(get_settings(), "scan_schedule", "18:30")
-    assert scheduler.due_scans(monday.replace(hour=9)) == []  # trop tôt
-    assert scheduler.due_scans(monday + timedelta(days=5)) == []  # samedi
-    ids = scheduler.due_scans(monday)
-    assert len(ids) == 1
-    assert scheduler.due_scans(monday) == []  # déjà créé (en attente)
-    with SessionLocal() as db:
-        scan = db.get(Scan, ids[0])
-        assert scan.trigger == "scheduled"
-        scan.status, scan.started_at = "done", monday
-        db.commit()
-    assert scheduler.due_scans(monday.replace(hour=23)) == []  # une seule fois par jour
-    assert len(scheduler.due_scans(monday + timedelta(days=1))) == 1
 
 
 def test_email_needs_configuration_and_uses_starttls(monkeypatch):
@@ -441,7 +423,7 @@ def test_scan_reports_unusable_tickers(auth_client, monkeypatch):
         return out
 
     monkeypatch.setattr(get_provider().inner, "history", broken)
-    auth_client.post("/api/scans")
+    daily_scan()
     issues = {i["ticker"]: i["reason"] for i in auth_client.get("/api/scans/latest").json()["result"]["market"]["issues"]}
     assert issues["AIR.PA"] == "aucun cours trouvé" and issues["BNP.PA"].startswith("cours arrêtés au")
     assert len(issues) == 2
@@ -457,3 +439,12 @@ def test_dev_secret_persists_across_restarts(tmp_path, monkeypatch):
     import pytest
     with pytest.raises(RuntimeError):
         config.Settings(secret_key=None, environment="prod", _env_file=None).signing_key()
+
+
+def test_empty_settings_fall_back_to_defaults(tmp_path, monkeypatch):
+    import app.config as config
+    env = tmp_path / ".env"
+    env.write_text("SMTP_PORT=\nTOP_N=\n", encoding="utf-8")
+    monkeypatch.setenv("SMTP_PORT", "")  # aussi depuis l'environnement (champ « Environnement » d'alwaysdata)
+    s = config.Settings(_env_file=env)
+    assert s.smtp_port == 587 and s.top_n == 20

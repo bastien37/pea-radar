@@ -1,6 +1,10 @@
+import re
+
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
+from app.daily_scan import daily_scan
 from app.main import app
 from app.news import llm
 from tests.conftest import CREDS, XHR
@@ -11,14 +15,80 @@ def test_requires_auth(client):
         assert client.get(url).status_code == 401
 
 
-def test_register_first_user_only_then_closed(client):
-    assert client.get("/api/auth/status").json()["registration_open"] is True
+@pytest.fixture
+def outbox(monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.api.auth.send_email", lambda to, subject, body: sent.append((to, body)) or True)
+    return sent
+
+
+def _link(outbox, marker):
+    return re.search(rf"{re.escape(marker)}(\S+)", outbox[-1][1]).group(1)
+
+
+def test_signup_needs_email_confirmation_then_admin_approval(client, outbox):
     r = client.post("/api/auth/register", json=CREDS)
-    assert r.status_code == 201 and "password" not in r.text
-    cookie = r.headers["set-cookie"].lower()
-    assert "httponly" in cookie and "samesite=strict" in cookie
-    other = {"email": "autre@example.com", "password": "un-autre-mot-de-passe"}
-    assert client.post("/api/auth/register", json=other).status_code == 403
+    assert r.status_code == 201 and "set-cookie" not in r.headers  # pas de session avant validation
+    assert client.post("/api/auth/login", json=CREDS).status_code == 403  # e-mail non confirmé
+    token = _link(outbox, "verify?token=")
+    assert client.get(f"/api/auth/verify?token={token}", follow_redirects=False).headers["location"] == "/?verified=1"
+    assert outbox[-1][0] == "admin@example.com"  # l'administrateur est prévenu
+    r = client.post("/api/auth/login", json=CREDS)
+    assert r.status_code == 403 and "validation" in r.json()["detail"]
+
+    admin = {"email": "admin@example.com", "password": "mot-de-passe-admin"}
+    client.post("/api/auth/register", json=admin)
+    client.get(f"/api/auth/verify?token={_link(outbox, 'verify?token=')}")
+    assert client.post("/api/auth/login", json=admin).json()["is_admin"] is True  # validé d'office
+    pending = [u for u in client.get("/api/admin/users").json() if not u["approved"]]
+    assert [u["email"] for u in pending] == [CREDS["email"]]
+    assert client.post(f"/api/admin/users/{pending[0]['id']}/approve").status_code == 204
+    client.post("/api/auth/logout")
+    me = client.post("/api/auth/login", json=CREDS).json()
+    assert me["is_admin"] is False and client.get("/api/admin/users").status_code == 403
+
+
+def test_reject_deletes_request(client, outbox):
+    from tests.conftest import make_user
+    make_user(client, {"email": "admin@example.com", "password": "mot-de-passe-admin"})
+    make_user(client, approved=False)
+    client.post("/api/auth/login", json={"email": "admin@example.com", "password": "mot-de-passe-admin"})
+    other = next(u for u in client.get("/api/admin/users").json() if u["email"] == CREDS["email"])
+    assert client.post(f"/api/admin/users/{other['id']}/reject").status_code == 204
+    assert client.get("/api/admin/users").json() == []
+
+
+def test_allowlist_and_forged_admin(client, outbox, monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "allowed_emails", "ami@example.com")
+    assert client.post("/api/auth/register", json=CREDS).status_code == 403
+    ok = {"email": "Ami@example.com", "password": "un-mot-de-passe-long"}
+    assert client.post("/api/auth/register", json=ok).status_code == 201
+    assert client.post("/api/auth/register", json=ok).status_code == 409
+    # un lien de confirmation ne vaut pas session
+    client.cookies.set("pea_session", _link(outbox, "verify?token="), path="/api")
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_forgot_and_reset_password(auth_client, outbox):
+    assert auth_client.post("/api/auth/forgot", json={"email": "inconnu@example.com"}).status_code == 204
+    assert outbox == []  # rien n'est envoyé, et la réponse est la même
+    assert auth_client.post("/api/auth/forgot", json={"email": CREDS["email"]}).status_code == 204
+    token = _link(outbox, "?reset=")
+    new = "un-mot-de-passe-neuf"
+    assert auth_client.post("/api/auth/reset", json={"token": token, "password": new}).status_code == 204
+    assert auth_client.post("/api/auth/reset", json={"token": token, "password": new}).status_code == 400
+    assert auth_client.get("/api/auth/me").status_code == 401  # sessions fermées
+    assert auth_client.post("/api/auth/login", json={**CREDS, "password": new}).status_code == 200
+
+
+def test_session_is_renewed_and_account_deletable(auth_client):
+    assert "pea_session=" in auth_client.get("/api/auth/me").headers["set-cookie"]
+    auth_client.post("/api/portfolio/orders", json={"ticker": "AIR.PA", "side": "buy", "quantity": 1})
+    assert auth_client.post("/api/auth/delete", json={"password": "mauvais-mot-de-passe"}).status_code == 403
+    assert auth_client.post("/api/auth/delete", json={"password": CREDS["password"]}).status_code == 204
+    assert auth_client.get("/api/auth/me").status_code == 401
+    assert auth_client.post("/api/auth/login", json=CREDS).status_code == 401
 
 
 def test_weak_password_rejected(client):
@@ -60,7 +130,8 @@ def test_security_headers(client):
 
 
 def test_scan_end_to_end(auth_client):
-    assert auth_client.post("/api/scans").status_code == 202  # tâche de fond exécutée par le client
+    assert auth_client.post("/api/scans").status_code in (404, 405)  # plus de scan à la demande
+    assert daily_scan().status == "done"
     data = auth_client.get("/api/scans/latest").json()
     assert data["current"]["status"] == "done", data["current"]
     result = data["result"]

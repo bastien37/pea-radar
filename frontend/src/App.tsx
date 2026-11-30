@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { api, type User } from "./api";
 import Account from "./pages/Account";
+import Admin from "./pages/Admin";
 import Backtest from "./pages/Backtest";
 import Dashboard from "./pages/Dashboard";
 import Etf from "./pages/Etf";
@@ -17,7 +18,7 @@ export default function App() {
   }, []);
 
   if (user === undefined) return <p className="center muted">Chargement…</p>;
-  if (user === null) return <Login onAuth={setUser} />;
+  if (user === null) return <Login onAuth={(u) => { window.history.replaceState(null, "", "/"); setUser(u); }} />;
 
   const logout = () => api.post("/auth/logout").finally(() => setUser(null));
 
@@ -30,6 +31,7 @@ export default function App() {
           <NavLink to="/etf">ETF</NavLink>
           <NavLink to="/simulation">Simulation</NavLink>
           <NavLink to="/backtest">Backtest</NavLink>
+          {user.is_admin && <NavLink to="/admin">Comptes</NavLink>}
         </nav>
         <NavLink to="/compte" className="muted small">{user.email}</NavLink>
         <button className="ghost" onClick={logout}>Déconnexion</button>
@@ -41,7 +43,8 @@ export default function App() {
           <Route path="/etf" element={<Etf />} />
           <Route path="/simulation" element={<Simulation />} />
           <Route path="/backtest" element={<Backtest />} />
-          <Route path="/compte" element={<Account />} />
+          <Route path="/compte" element={<Account onDeleted={() => setUser(null)} />} />
+          {user.is_admin && <Route path="/admin" element={<Admin />} />}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
