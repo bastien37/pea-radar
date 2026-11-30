@@ -45,44 +45,19 @@ cours et prend quelques minutes ; les suivants relisent la base.
 
 Double-cliquer sur `windows\Installer PEA Radar.cmd` (uv et Node.js ≥ 20 requis ; uv est installé
 s'il manque). Il installe les dépendances, compile l'interface et crée l'icône **PEA Radar** sur
-le Bureau et dans le menu Démarrer, avec **Arrêter PEA Radar**. Il enregistre aussi la tâche
-« PEA Radar - scan quotidien » dans le Planificateur de tâches (jours ouvrés à 18 h 30, rattrapée
-au démarrage si le PC était éteint, appli ouverte ou non ; journal `%LOCALAPPDATA%\PEA Radar\scan.log`)
-et propose de lancer un premier scan. À relancer après chaque `git pull`.
+le Bureau et dans le menu Démarrer. À relancer après chaque `git pull`.
 
-L'icône démarre le serveur en arrière-plan (sans console, sur `127.0.0.1:8765` uniquement,
-`PEA_PORT` pour changer) puis ouvre l'appli dans sa propre fenêtre Edge. Fermer la fenêtre
-laisse tourner le serveur ; « Arrêter PEA Radar » le coupe. Configuration et base : les mêmes
-qu'en développement (`backend\.env`, `backend\pea_radar.db`). Journal :
-`%LOCALAPPDATA%\PEA Radar\serveur.log`.
+L'icône démarre le serveur (sans console, sur `127.0.0.1:8765` uniquement, `PEA_PORT` pour
+changer) et ouvre l'appli dans sa propre fenêtre Edge. **Fermer la fenêtre arrête le serveur** :
+rien ne tourne en arrière-plan. Configuration et base : celles du développement
+(`backend\.env`, `backend\pea_radar.db`). Journal : `%LOCALAPPDATA%\PEA Radar\serveur.log`.
 
-Production : `npm run build` puis lancer uniquement le back-end, qui sert `frontend/dist`.
-Définir `ENVIRONMENT=prod`, `SECRET_KEY`, `COOKIE_SECURE=true` et placer le tout derrière HTTPS.
-
-### alwaysdata
-
-1. Site de type **Programme utilisateur**, répertoire `backend`, commande :
-   `.venv/bin/uvicorn app.main:app --host $IP --port $PORT --proxy-headers --forwarded-allow-ips '*'`
-   (un seul processus : le limiteur de tentatives de connexion vit en mémoire).
-   `--proxy-headers` est indispensable : sans lui, toutes les requêtes semblent venir du proxy
-   d'alwaysdata, et 20 mots de passe erronés en 5 minutes, tous visiteurs confondus, bloqueraient
-   la connexion de tout le monde.
-2. `.env` dans `backend/` : `ENVIRONMENT=prod`, `SECRET_KEY`, `COOKIE_SECURE=true`,
-   `APP_URL=https://<votre site>`, `ADMIN_EMAIL`, `OPENROUTER_API_KEY` et `SMTP_*` (indispensable :
-   confirmation d'adresse, mot de passe oublié, alertes).
-3. **Tâche planifiée** (Avancé › Tâches planifiées), type commande, fréquence `30 18 * * 1-5` :
-   `cd $HOME/pea-radar/backend && .venv/bin/python -m app.daily_scan`.
-   En cas d'échec, l'administrateur reçoit un e-mail.
-4. La base SQLite (`backend/pea_radar.db`) est incluse dans les sauvegardes quotidiennes d'alwaysdata.
-Docker : créer un `.env` à la racine (`SECRET_KEY`, `OPENROUTER_API_KEY`), puis
-`docker compose up -d --build` et ouvrir http://localhost:8000. Voir `docker-compose.yml` pour
-l'option PostgreSQL.
-
-En développement, si `SECRET_KEY` est vide, une clé est créée une fois dans `backend/.secret_key`
-(non versionné) : les sessions survivent aux redémarrages du serveur.
-
-Tests : `cd backend && uv run pytest && uv run ruff check .` et `cd frontend && npm test`.
-GitHub Actions lance les deux, compile le front, construit l'image Docker et vérifie qu'elle démarre.
+**Scan automatique** (`AUTO_SCAN=true`, activé par l'appli Windows) : à l'ouverture puis toutes
+les 5 minutes, le scan part si c'est un jour de bourse (Euronext Paris : hors week-ends, 1er janvier,
+Vendredi saint, lundi de Pâques, 1er mai, 25 et 26 décembre), après 9 h, et qu'aucun scan n'a
+réussi depuis l'ouverture : au plus un par jour, un échec est retenté. Fermer l'appli pendant un
+scan l'interrompt ; il repart à l'ouverture suivante. Sur un serveur hébergé, garder
+`AUTO_SCAN=false` et lancer `python -m app.daily_scan --si-necessaire` par une tâche planifiée.
 
 ## Architecture
 

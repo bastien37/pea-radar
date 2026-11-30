@@ -1,4 +1,5 @@
-﻿# Arrête le serveur PEA Radar (un calcul en cours sera marqué « Interrompu » au prochain lancement).
+﻿# Arrête le serveur PEA Radar. Inutile en temps normal (fermer la fenêtre suffit) ; sert si
+# l'appli s'est ouverte dans un autre navigateur qu'Edge.
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'commun.ps1')
 

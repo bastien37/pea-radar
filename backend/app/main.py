@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,6 +12,7 @@ from app.api import admin, alerts, auth, backtests, etfs, portfolio, scans, stoc
 from app.config import get_settings
 from app.db import fail_interrupted_jobs, init_db
 from app.security import require_csrf_header
+from app.services.auto_scan import auto_scan_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 FRONT_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -25,7 +27,10 @@ async def lifespan(_: FastAPI):
     init_db()
     if n := fail_interrupted_jobs():
         logging.getLogger(__name__).warning("%s calcul(s) interrompu(s) marqué(s) en échec", n)
+    task = asyncio.create_task(auto_scan_loop()) if get_settings().auto_scan else None
     yield
+    if task:
+        task.cancel()
 
 
 def create_app() -> FastAPI:

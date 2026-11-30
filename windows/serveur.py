@@ -12,6 +12,8 @@ def main() -> None:
     JOURNAUX.mkdir(parents=True, exist_ok=True)
     sys.stdout = sys.stderr = open(JOURNAUX / "serveur.log", "w", encoding="utf-8", buffering=1)  # noqa: SIM115
     os.chdir(BACKEND)  # .env et base SQLite relatifs au dossier backend, comme en développement
+    # Appli de bureau : le scan du jour part tout seul tant que l'appli est ouverte.
+    os.environ.setdefault("AUTO_SCAN", "true")
     sys.path.insert(0, str(BACKEND))
     import uvicorn
 

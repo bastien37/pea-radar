@@ -50,15 +50,20 @@ def init_db() -> None:
 
 
 def fail_interrupted_jobs() -> int:
-    """Au démarrage du serveur, aucun backtest ne peut être en cours (ils tournent dans ce
-    processus) : ceux restés « en cours » ont été coupés par un arrêt (PC éteint, serveur arrêté).
-    Les scans, eux, tournent dans un processus à part (app.daily_scan), qui fait son propre ménage."""
+    """Au démarrage du serveur, les backtests restés « en cours » ont été coupés par un arrêt
+    (fenêtre fermée, PC éteint). Avec AUTO_SCAN, les scans tournent aussi dans ce processus :
+    ceux restés « en cours » sont dans le même cas."""
     from sqlalchemy import update
 
-    from app.models import Backtest, utcnow
+    from app.config import get_settings
+    from app.models import Backtest, Scan, utcnow
 
+    models = (Backtest, Scan) if get_settings().auto_scan else (Backtest,)
     with SessionLocal() as db:
-        n = db.execute(update(Backtest).where(Backtest.status.in_(("pending", "running"))).values(
-            status="failed", error="Interrompu par un arrêt du serveur", finished_at=utcnow())).rowcount
+        n = 0
+        for model in models:
+            n += db.execute(update(model).where(model.status.in_(("pending", "running"))).values(
+                status="failed", error="Interrompu par un arrêt du serveur",
+                finished_at=utcnow())).rowcount
         db.commit()
     return n

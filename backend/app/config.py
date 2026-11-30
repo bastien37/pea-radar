@@ -48,6 +48,10 @@ class Settings(BaseSettings):
 
     # --- Automatisation ---
     max_running_backtests: int = Field(default=2, ge=1)  # tous utilisateurs confondus
+    # Appli de bureau : tant que le serveur tourne, lance le scan du jour dès qu'il est dû
+    # (jour de bourse, après l'ouverture, au plus un réussi par jour). Sur un serveur hébergé,
+    # laisser false et appeler « python -m app.daily_scan --si-necessaire » par une tâche planifiée.
+    auto_scan: bool = False
     auto_follow_positions: int = Field(default=5, ge=1, le=20)
     smtp_host: str = ""
     smtp_port: int = 587

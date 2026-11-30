@@ -1,6 +1,6 @@
 """Migrations, cours en base, alertes, suivi automatique, planificateur, fiscalité, backtest."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 from sqlalchemy import create_engine, inspect, select, text
@@ -495,3 +495,57 @@ def test_empty_settings_fall_back_to_defaults(tmp_path, monkeypatch):
     monkeypatch.setenv("SMTP_PORT", "")  # aussi depuis l'environnement (champ « Environnement » d'alwaysdata)
     s = config.Settings(_env_file=env)
     assert s.smtp_port == 587 and s.top_n == 20
+
+
+def test_scan_due_once_per_trading_day_after_open():
+    """Scan automatique : jour de bourse, après 9 h (Paris), au plus un scan réussi par jour."""
+    from zoneinfo import ZoneInfo
+
+    from app.daily_scan import is_trading_day, scan_due
+
+    paris = ZoneInfo("Europe/Paris")
+    monday = datetime(2026, 11, 30, 10, 0, tzinfo=paris)
+    assert not scan_due(monday.replace(hour=8, minute=59))  # avant l'ouverture
+    assert not scan_due(datetime(2026, 11, 28, 10, 0, tzinfo=paris))  # samedi
+    assert not is_trading_day(date(2026, 4, 3)) and not is_trading_day(date(2026, 4, 6))  # Pâques 2026
+    assert not is_trading_day(date(2026, 12, 25)) and is_trading_day(date(2026, 12, 24))
+    assert scan_due(monday)
+
+    utc = ZoneInfo("UTC")
+    with SessionLocal() as db:  # scan réussi la veille : ne compte pas pour aujourd'hui
+        db.add(Scan(status="done", started_at=datetime(2026, 11, 27, 9, 30, tzinfo=utc)))
+        db.add(Scan(status="failed", started_at=datetime(2026, 11, 30, 8, 30, tzinfo=utc)))
+        db.commit()
+    assert scan_due(monday)  # un échec est retenté
+
+    with SessionLocal() as db:
+        running = Scan(status="running", started_at=datetime(2026, 11, 30, 8, 45, tzinfo=utc))
+        db.add(running)
+        db.commit()
+    assert not scan_due(monday)  # un scan tourne encore (démarré il y a 15 min)
+    assert scan_due(monday + timedelta(hours=3))  # bloqué depuis plus de 2 h : processus mort
+
+    with SessionLocal() as db:
+        db.get(Scan, running.id).status = "done"
+        db.commit()
+    assert not scan_due(monday + timedelta(hours=5))  # déjà fait aujourd'hui
+    assert scan_due(datetime(2026, 12, 1, 9, 5, tzinfo=paris))  # le lendemain, de nouveau dû
+
+
+def test_daily_scan_cli_skips_when_not_due(monkeypatch):
+    from app import daily_scan as ds
+
+    monkeypatch.setattr(ds, "scan_due", lambda: False)
+    monkeypatch.setattr(ds, "daily_scan", lambda: (_ for _ in ()).throw(AssertionError("lancé")))
+    assert ds.main(["--si-necessaire"]) == 0
+
+
+def test_auto_scan_runs_only_when_due(monkeypatch):
+    from app.services import auto_scan
+
+    launched = []
+    monkeypatch.setattr("app.daily_scan.daily_scan", lambda: launched.append(1))
+    monkeypatch.setattr("app.daily_scan.scan_due", lambda: False)
+    assert auto_scan.check_and_scan() is False and not launched
+    monkeypatch.setattr("app.daily_scan.scan_due", lambda: True)
+    assert auto_scan.check_and_scan() is True and launched == [1]
