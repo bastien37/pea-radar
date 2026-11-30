@@ -30,7 +30,7 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
 };
 
-export interface User { id: number; email: string }
+export interface User { id: number; email: string; is_admin: boolean }
 
 export interface Headline { title: string; source: string; published: string; link: string }
 

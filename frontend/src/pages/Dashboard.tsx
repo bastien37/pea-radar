@@ -194,16 +194,6 @@ export default function Dashboard() {
     return () => window.clearTimeout(timer.current);
   }, [load]);
 
-  const start = async () => {
-    setError("");
-    try {
-      await api.post("/scans");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    load();
-  };
-
   const cur = data?.current;
   const running = cur?.status === "pending" || cur?.status === "running";
   const result = data?.result;
@@ -217,14 +207,12 @@ export default function Dashboard() {
           <h1>Actions</h1>
           <p className="muted">
             SBF 120 éligible PEA · les ETF ont <Link to="/etf">leur propre écran</Link>
-            {result?.finished_at && ` · dernier scan le ${new Date(result.finished_at).toLocaleString("fr-FR")}`}
+            {result?.finished_at && ` · analyse mise à jour chaque jour ouvré, dernière le ${new Date(result.finished_at).toLocaleString("fr-FR")}`}
           </p>
         </div>
         <div className="actions">
           <Tuto topic="opportunite" />
-          <button onClick={start} disabled={running}>
-            {running ? cur?.progress || "Scan en cours…" : "Lancer un scan"}
-          </button>
+          {running && <span className="muted small">{cur?.progress || "Analyse en cours…"}</span>}
         </div>
       </section>
       <Validation bt={bt} wf={wf} />
@@ -245,8 +233,8 @@ export default function Dashboard() {
         </div>
       )}
       {error && <p className="error">{error}</p>}
-      {cur?.status === "failed" && <p className="error">Le dernier scan a échoué : {cur.error}</p>}
-      {!result && !running && <p className="card muted">Aucun scan pour l'instant. Lancez-en un pour classer l'univers ; le premier télécharge 15 ans de cours et peut prendre quelques minutes.</p>}
+      {cur?.status === "failed" && <p className="error">La dernière analyse a échoué : {cur.error}</p>}
+      {!result && !running && <p className="card muted">Aucune analyse pour l'instant : elle est lancée automatiquement chaque jour ouvré, après la clôture.</p>}
       {result && (
         <>
           <div className="grid">{result.opportunities.map((o) => <OpportunityCard key={o.id} o={o} />)}</div>

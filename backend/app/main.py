@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -8,11 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import alerts, auth, backtests, etfs, portfolio, scans, stocks
+from app.api import admin, alerts, auth, backtests, etfs, portfolio, scans, stocks
 from app.config import get_settings
 from app.db import fail_interrupted_jobs, init_db
 from app.security import require_csrf_header
-from app.services.scheduler import scheduler_loop
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 FRONT_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -27,10 +25,7 @@ async def lifespan(_: FastAPI):
     init_db()
     if n := fail_interrupted_jobs():
         logging.getLogger(__name__).warning("%s calcul(s) interrompu(s) marqué(s) en échec", n)
-    task = asyncio.create_task(scheduler_loop()) if get_settings().scan_schedule else None
     yield
-    if task:
-        task.cancel()
 
 
 def create_app() -> FastAPI:
@@ -63,7 +58,7 @@ def create_app() -> FastAPI:
         return response
 
     api = APIRouter(prefix="/api", dependencies=[Depends(require_csrf_header)])
-    for module in (auth, scans, stocks, portfolio, backtests, alerts, etfs):
+    for module in (auth, admin, scans, stocks, portfolio, backtests, alerts, etfs):
         api.include_router(module.router)
 
     @api.get("/health", tags=["system"])

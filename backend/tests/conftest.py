@@ -7,8 +7,12 @@ os.environ.update(
     DATA_PROVIDER="synthetic",
     SECRET_KEY="x" * 48,
     OPENROUTER_API_KEY="",
-    ALLOW_REGISTRATION="false",
+    ADMIN_EMAIL="admin@example.com",
 )
+
+from app.config import Settings  # noqa: E402
+
+Settings.model_config["env_file"] = None  # les tests ne lisent jamais le .env du poste (vraie clé IA, SMTP…)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -40,7 +44,19 @@ def client():
         yield c
 
 
+def make_user(client, creds=CREDS, approved=True):
+    """Inscription, puis confirmation de l'e-mail et validation faites directement en base."""
+    from app.db import SessionLocal
+    from app.models import User
+    assert client.post("/api/auth/register", json=creds).status_code == 201
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email=creds["email"]).one()
+        user.email_verified, user.approved = True, approved
+        db.commit()
+
+
 @pytest.fixture
 def auth_client(client):
-    assert client.post("/api/auth/register", json=CREDS).status_code == 201
+    make_user(client)
+    assert client.post("/api/auth/login", json=CREDS).status_code == 200
     return client

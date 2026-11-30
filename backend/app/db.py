@@ -50,18 +50,15 @@ def init_db() -> None:
 
 
 def fail_interrupted_jobs() -> int:
-    """Au démarrage, aucun calcul ne peut être en cours (instance unique) : ceux restés
-    « en cours » ont été coupés par un arrêt du serveur (mise en veille d'un hébergeur,
-    redéploiement). Sans ce ménage, le scan planifié du jour resterait bloqué."""
+    """Au démarrage du serveur, aucun backtest ne peut être en cours (ils tournent dans ce
+    processus) : ceux restés « en cours » ont été coupés par un arrêt (PC éteint, serveur arrêté).
+    Les scans, eux, tournent dans un processus à part (app.daily_scan), qui fait son propre ménage."""
     from sqlalchemy import update
 
-    from app.models import Backtest, Scan, utcnow
+    from app.models import Backtest, utcnow
 
     with SessionLocal() as db:
-        n = 0
-        for model in (Scan, Backtest):
-            n += db.execute(update(model).where(model.status.in_(("pending", "running"))).values(
-                status="failed", error="Interrompu par un redémarrage du serveur",
-                finished_at=utcnow())).rowcount
+        n = db.execute(update(Backtest).where(Backtest.status.in_(("pending", "running"))).values(
+            status="failed", error="Interrompu par un arrêt du serveur", finished_at=utcnow())).rowcount
         db.commit()
     return n

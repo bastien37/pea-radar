@@ -38,7 +38,7 @@ def _plan_from_latest_scan(db: Session, user: User, ticker: str, price: float) -
     """Stop, objectif et échéance repris de la dernière recommandation sur ce titre."""
     opp = db.scalar(
         select(Opportunity).join(Scan)
-        .where(Scan.user_id == user.id, Scan.status == "done", Opportunity.ticker == ticker)
+        .where(Scan.status == "done", Opportunity.ticker == ticker)
         .order_by(Opportunity.id.desc())
     )
     if opp is None:

@@ -34,16 +34,31 @@ def verify_password(password: str, password_hash: str | None) -> bool:
         return False
 
 
-def create_token(user: User) -> str:
+def create_token(user: User, purpose: str = "session", minutes: int | None = None) -> str:
+    """Jeton signé ; « purpose » empêche d'utiliser un lien d'e-mail comme session et inversement."""
     s = get_settings()
     now = datetime.now(UTC)
     payload = {
         "sub": str(user.id),
         "ver": user.token_version,
+        "purpose": purpose,
         "iat": now,
-        "exp": now + timedelta(minutes=s.access_token_minutes),
+        "exp": now + timedelta(minutes=minutes or s.access_token_minutes),
     }
     return jwt.encode(payload, s.signing_key(), algorithm=_ALGO)
+
+
+def user_from_token(token: str, purpose: str, db: Session) -> User | None:
+    """Utilisateur du jeton, ou None s'il est invalide, expiré, d'un autre usage ou révoqué."""
+    try:
+        payload = jwt.decode(token, get_settings().signing_key(), algorithms=[_ALGO],
+                             options={"require": ["exp", "sub", "ver", "purpose"]})
+        user = db.get(User, int(payload["sub"]))
+    except (jwt.PyJWTError, ValueError):
+        return None
+    if payload["purpose"] != purpose or user is None or user.token_version != payload["ver"]:
+        return None
+    return user
 
 
 def set_session_cookie(response: Response, token: str) -> None:
@@ -63,23 +78,22 @@ def clear_session_cookie(response: Response) -> None:
     response.delete_cookie(COOKIE_NAME, path="/api")
 
 
-def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
-    unauthorized = HTTPException(status.HTTP_401_UNAUTHORIZED, "Non authentifié")
-    token = request.cookies.get(COOKIE_NAME)
-    if not token:
-        raise unauthorized
-    try:
-        payload = jwt.decode(
-            token,
-            get_settings().signing_key(),
-            algorithms=[_ALGO],
-            options={"require": ["exp", "sub", "ver"]},
-        )
-        user = db.get(User, int(payload["sub"]))
-    except (jwt.PyJWTError, ValueError):
-        raise unauthorized from None
-    if user is None or user.token_version != payload["ver"]:
-        raise unauthorized
+def get_current_user(request: Request, response: Response, db: Session = Depends(get_db)) -> User:
+    user = user_from_token(request.cookies.get(COOKIE_NAME) or "", "session", db)
+    if user is None or not user.approved:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Non authentifié")
+    set_session_cookie(response, create_token(user))  # session glissante : prolongée à chaque requête
+    return user
+
+
+def is_admin(user: User) -> bool:
+    admin = get_settings().admin_email.lower()
+    return bool(admin) and user.email == admin and user.email_verified
+
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    if not is_admin(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Réservé à l'administrateur")
     return user
 
 

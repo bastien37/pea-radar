@@ -1,5 +1,6 @@
 ﻿# Installe (ou met à jour) PEA Radar comme appli Windows : dépendances Python, front compilé,
-# raccourcis sur le Bureau et dans le menu Démarrer. À relancer après chaque « git pull ».
+# raccourcis sur le Bureau et dans le menu Démarrer, tâche planifiée du scan quotidien.
+# À relancer après chaque « git pull ».
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'commun.ps1')
 $Frontend = Join-Path $Racine 'frontend'
@@ -57,17 +58,33 @@ try {
     New-Raccourci (Join-Path $menu 'PEA Radar.lnk') 'lancer.ps1' 'Ouvrir PEA Radar'
     New-Raccourci (Join-Path $menu 'Arrêter PEA Radar.lnk') 'arreter.ps1' 'Arrêter le serveur PEA Radar'
 
+    # Ancienne option : serveur lancé à l'ouverture de session (le scan ne dépend plus du serveur).
     $demarrage = Join-Path ([Environment]::GetFolderPath('Startup')) 'PEA Radar.lnk'
-    $actif = Test-Path $demarrage
-    $choix = if ($actif) { 'O/n' } else { 'o/N' }
-    $reponse = Read-Host "`nLancer le serveur à chaque ouverture de session, pour que le scan planifié tourne ? ($choix)"
-    $oui = if ($reponse) { $reponse -match '^[oOyY]' } else { $actif }
-    if ($oui) {
-        New-Raccourci $demarrage 'lancer.ps1' 'Serveur PEA Radar' '-SansFenetre'
-        Write-Host 'Démarrage automatique activé.'
-    } elseif (Test-Path $demarrage) {
-        Remove-Item $demarrage
-        Write-Host 'Démarrage automatique désactivé.'
+    if (Test-Path $demarrage) { Remove-Item $demarrage }
+
+    Write-Etape 'Scan quotidien (Planificateur de tâches)'
+    # Jours ouvrés à 18 h 30, rattrapé au démarrage du PC s'il était éteint, même appli fermée.
+    $tache = 'PEA Radar - scan quotidien'
+    $action = New-ScheduledTaskAction -Execute (Join-Path $Backend '.venv\Scripts\pythonw.exe') `
+        -Argument "`"$(Join-Path $PSScriptRoot 'scan_quotidien.py')`"" -WorkingDirectory $Backend
+    $declencheur = New-ScheduledTaskTrigger -Weekly -At '18:30' `
+        -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday
+    $reglages = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
+        -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+    $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive
+    try {
+        Register-ScheduledTask -TaskName $tache -Action $action -Trigger $declencheur -Settings $reglages `
+            -Principal $principal -Description 'Scan PEA Radar (journal : %LOCALAPPDATA%\PEA Radar\scan.log)' `
+            -Force | Out-Null
+        Write-Host "Tâche « $tache » enregistrée (jours ouvrés, 18 h 30)."
+        $reponse = Read-Host "`nLancer un scan maintenant ? Le premier télécharge 15 ans de cours (quelques minutes). (o/N)"
+        if ($reponse -match '^[oOyY]') {
+            Start-ScheduledTask -TaskName $tache
+            Write-Host "Scan lancé en arrière-plan ; résultats dans l'appli une fois terminé."
+        }
+    } catch {
+        Write-Host "Tâche planifiée non créée ($($_.Exception.Message)). Scan manuel possible :" -ForegroundColor Yellow
+        Write-Host "  cd `"$Backend`" ; .venv\Scripts\python.exe -m app.daily_scan" -ForegroundColor Yellow
     }
 
     Write-Host "`nPEA Radar est installé : double-cliquez sur l'icône « PEA Radar » du Bureau." -ForegroundColor Green

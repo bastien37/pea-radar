@@ -49,12 +49,25 @@ function EmailAlerts() {
   );
 }
 
-export default function Account() {
+export default function Account({ onDeleted }: { onDeleted: () => void }) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+
+  const remove = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!window.confirm("Supprimer définitivement votre compte, votre portefeuille et vos alertes ?")) return;
+    try {
+      await api.post("/auth/delete", { password: deletePassword });
+      onDeleted();
+    } catch (err) {
+      setDeleteError((err as Error).message);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -95,6 +108,16 @@ export default function Account() {
         <button disabled={busy}>Enregistrer</button>
       </form>
       <EmailAlerts />
+      <form className="card account" onSubmit={remove}>
+        <h3>Supprimer mon compte</h3>
+        <p className="muted small">Le compte et toutes ses données (portefeuille, alertes, backtests) sont effacés. C'est définitif.</p>
+        <label>Mot de passe
+          <input type="password" autoComplete="current-password" required value={deletePassword}
+                 onChange={(e) => setDeletePassword(e.target.value)} />
+        </label>
+        {deleteError && <p className="error">{deleteError}</p>}
+        <button className="ghost">Supprimer mon compte</button>
+      </form>
     </>
   );
 }

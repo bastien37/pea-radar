@@ -1,7 +1,7 @@
 ﻿# Ouvre PEA Radar : démarre le serveur en arrière-plan s'il ne tourne pas déjà, puis ouvre
 # l'appli dans sa propre fenêtre (Edge en mode application, sinon le navigateur par défaut).
-# Le serveur continue après la fermeture de la fenêtre, pour que le scan planifié tourne ;
-# « Arrêter PEA Radar » (menu Démarrer) le coupe.
+# Le serveur continue après la fermeture de la fenêtre ; « Arrêter PEA Radar » (menu Démarrer)
+# le coupe. Le scan quotidien, lui, est lancé par le Planificateur de tâches (installer.ps1).
 param([switch]$SansFenetre)  # démarrage de session : serveur seulement
 $ErrorActionPreference = 'Stop'
 $journalLanceur = Join-Path $env:LOCALAPPDATA 'PEA Radar\lanceur.log'

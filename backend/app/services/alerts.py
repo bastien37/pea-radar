@@ -115,37 +115,46 @@ def try_send(to: str, subject: str, body: str) -> str | None:
 
 
 def after_scan(scan_id: int) -> list[str]:
-    created: list[Alert] = []
+    """Alertes et suivi automatique de chaque utilisateur validé, à partir du scan commun."""
+    all_messages: list[str] = []
     with SessionLocal() as db:
         scan = db.get(Scan, scan_id)
-        user = db.get(User, scan.user_id)
-        previous = db.scalar(select(Scan).where(Scan.user_id == user.id, Scan.status == "done",
-                                                Scan.id < scan.id).order_by(Scan.id.desc()))
-        if previous is not None:
-            before = {o.ticker for o in previous.opportunities}
-            entrants = [o for o in scan.opportunities if o.ticker not in before]
-            if len(entrants) > 5:  # top largement renouvelé : une alerte de synthèse suffit
-                names = ", ".join(o.name for o in entrants[:5])
-                _add(db, user, "entrée", "*",
-                     f"{len(entrants)} nouveaux titres dans le top, dont {names}", created)
-            else:
-                for o in entrants:
-                    _add(db, user, "entrée", o.ticker,
-                         f"{o.name} entre dans le top (rang {o.rank}, score {o.adjusted_score:.0f})",
-                         created)
-        pf = sim.get_portfolio(db, user)
-        if pf.auto_follow:
-            _auto_follow(db, user, scan, created)
-        else:
-            for pos in pf.positions:
-                trigger = sim.position_status(pos)["trigger"]
-                if trigger:
-                    _add(db, user, trigger, pos.ticker,
-                         f"Votre position {pos.ticker} {TRIGGER_TEXT[trigger]}", created)
-        db.commit()
-        messages = [a.message for a in created]
-        email = user.email
-    if messages:
-        try_send(email, f"PEA Radar : {len(messages)} alerte(s)",
-                 "\n".join(f"- {m}" for m in messages))
-    return messages
+        previous = db.scalar(select(Scan).where(Scan.status == "done", Scan.id < scan.id)
+                             .order_by(Scan.id.desc()))
+        before = {o.ticker for o in previous.opportunities} if previous else None
+        entrants = [o for o in scan.opportunities if before is not None and o.ticker not in before]
+        users = db.scalars(select(User).where(User.approved.is_(True))).all()
+        for user in users:
+            try:
+                messages = _user_alerts(db, user, scan, entrants)
+                db.commit()
+            except Exception:  # un portefeuille en erreur ne prive pas les autres de leurs alertes
+                db.rollback()
+                log.exception("Après-scan en échec pour l'utilisateur %s", user.id)
+                continue
+            if messages:
+                try_send(user.email, f"PEA Radar : {len(messages)} alerte(s)",
+                         "\n".join(f"- {m}" for m in messages))
+            all_messages += messages
+    return all_messages
+
+
+def _user_alerts(db: Session, user: User, scan: Scan, entrants: list) -> list[str]:
+    created: list[Alert] = []
+    if len(entrants) > 5:  # top largement renouvelé : une alerte de synthèse suffit
+        names = ", ".join(o.name for o in entrants[:5])
+        _add(db, user, "entrée", "*", f"{len(entrants)} nouveaux titres dans le top, dont {names}", created)
+    else:
+        for o in entrants:
+            _add(db, user, "entrée", o.ticker,
+                 f"{o.name} entre dans le top (rang {o.rank}, score {o.adjusted_score:.0f})", created)
+    pf = sim.get_portfolio(db, user)
+    if pf.auto_follow:
+        _auto_follow(db, user, scan, created)
+    else:
+        for pos in pf.positions:
+            trigger = sim.position_status(pos)["trigger"]
+            if trigger:
+                _add(db, user, trigger, pos.ticker,
+                     f"Votre position {pos.ticker} {TRIGGER_TEXT[trigger]}", created)
+    return [a.message for a in created]

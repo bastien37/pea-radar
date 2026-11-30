@@ -6,8 +6,8 @@ import {
 } from "recharts";
 import { api, type SeriesPoint } from "../api";
 
-const AXIS = { stroke: "#8b93a7", fontSize: 11 };
-const TIP = { contentStyle: { background: "#171b26", border: "1px solid #2a3040" } };
+const AXIS = { stroke: "#9897aa", fontSize: 11 };
+const TIP = { contentStyle: { background: "#1e1e2a", border: "1px solid #2e2d3d" } };
 
 function Panel({ title, children }: { title: string; children: React.ReactElement }) {
   return (
@@ -32,7 +32,7 @@ export default function Stock() {
   if (!data) return <p className="muted">Chargement…</p>;
   const s = data.series;
   const x = <XAxis dataKey="date" {...AXIS} minTickGap={50} />;
-  const grid = <CartesianGrid stroke="#232838" vertical={false} />;
+  const grid = <CartesianGrid stroke="#28273a" vertical={false} />;
 
   return (
     <>
@@ -41,10 +41,10 @@ export default function Stock() {
       <Panel title="Cours et moyennes mobiles (20, 50, 200 séances)">
         <LineChart data={s}>
           {grid}{x}<YAxis {...AXIS} domain={["auto", "auto"]} width={50} /><Tooltip {...TIP} />
-          <Line dataKey="close" name="Cours" stroke="#e6e9f0" dot={false} strokeWidth={2} />
-          <Line dataKey="sma20" name="MM20" stroke="#4da3ff" dot={false} />
+          <Line dataKey="close" name="Cours" stroke="#ededf3" dot={false} strokeWidth={2} />
+          <Line dataKey="sma20" name="MM20" stroke="#9cb4e8" dot={false} />
           <Line dataKey="sma50" name="MM50" stroke="#f5a524" dot={false} />
-          <Line dataKey="sma200" name="MM200" stroke="#c678dd" dot={false} />
+          <Line dataKey="sma200" name="MM200" stroke="#c3a6f5" dot={false} />
         </LineChart>
       </Panel>
       <Panel title="Score composite (0–100)">
@@ -58,7 +58,7 @@ export default function Stock() {
           {grid}{x}<YAxis {...AXIS} domain={[0, 100]} width={50} /><Tooltip {...TIP} />
           <ReferenceLine y={80} stroke="#f0616d" strokeDasharray="4 4" />
           <ReferenceLine y={20} stroke="#3ecf8e" strokeDasharray="4 4" />
-          <Line dataKey="stoch_k" name="%K" stroke="#4da3ff" dot={false} />
+          <Line dataKey="stoch_k" name="%K" stroke="#9cb4e8" dot={false} />
           <Line dataKey="stoch_d" name="%D" stroke="#f5a524" dot={false} />
         </LineChart>
       </Panel>
@@ -67,14 +67,14 @@ export default function Stock() {
           {grid}{x}<YAxis {...AXIS} domain={[0, 100]} width={50} /><Tooltip {...TIP} />
           <ReferenceLine y={70} stroke="#f0616d" strokeDasharray="4 4" />
           <ReferenceLine y={30} stroke="#3ecf8e" strokeDasharray="4 4" />
-          <Line dataKey="rsi" name="RSI" stroke="#c678dd" dot={false} />
+          <Line dataKey="rsi" name="RSI" stroke="#c3a6f5" dot={false} />
         </LineChart>
       </Panel>
       <Panel title="Histogramme MACD (12, 26, 9)">
         <BarChart data={s}>
           {grid}{x}<YAxis {...AXIS} width={50} /><Tooltip {...TIP} />
-          <ReferenceLine y={0} stroke="#8b93a7" />
-          <Bar dataKey="macd_hist" name="MACD − signal" fill="#4da3ff" />
+          <ReferenceLine y={0} stroke="#9897aa" />
+          <Bar dataKey="macd_hist" name="MACD − signal" fill="#9cb4e8" />
         </BarChart>
       </Panel>
     </>
