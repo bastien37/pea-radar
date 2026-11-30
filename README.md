@@ -40,6 +40,9 @@ Le premier scan télécharge 15 ans de cours et prend quelques minutes ; les sui
 Production : `npm run build` puis lancer uniquement le back-end, qui sert `frontend/dist`.
 Définir `ENVIRONMENT=prod`, `SECRET_KEY`, `COOKIE_SECURE=true` et placer le tout derrière HTTPS.
 
+alwaysdata : voir [`deploy/alwaysdata/README.md`](deploy/alwaysdata/README.md) (offre Small au minimum,
+front compilé par GitHub Actions sur la branche `alwaysdata`, scripts d'installation et de mise à jour).
+
 Docker : créer un `.env` à la racine (`SECRET_KEY`, `OPENROUTER_API_KEY`), puis
 `docker compose up -d --build` et ouvrir http://localhost:8000. Voir `docker-compose.yml` pour
 l'option PostgreSQL.

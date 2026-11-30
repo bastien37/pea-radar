@@ -1,0 +1,43 @@
+name: Build alwaysdata
+
+# Quand la CI passe sur main, publie la branche « alwaysdata » : le code de main plus le front
+# compilé. Le serveur n'a ainsi ni Node.js ni compilation à faire (256 Mo de RAM en offre
+# gratuite) : deploy/alwaysdata/deploy.sh se contente de la récupérer.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: alwaysdata
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - name: Publication de la branche alwaysdata
+        run: |
+          sha="$(git rev-parse --short HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C alwaysdata
+          git add -f frontend/dist
+          git commit -q -m "Build alwaysdata de $sha"
+          git push -f origin alwaysdata
