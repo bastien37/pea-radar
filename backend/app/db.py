@@ -47,3 +47,21 @@ def init_db() -> None:
     if "users" in tables and "alembic_version" not in tables:
         command.stamp(cfg, "0001")  # base créée avant l'arrivée d'Alembic
     command.upgrade(cfg, "head")
+
+
+def fail_interrupted_jobs() -> int:
+    """Au démarrage, aucun calcul ne peut être en cours (instance unique) : ceux restés
+    « en cours » ont été coupés par un arrêt du serveur (mise en veille d'un hébergeur,
+    redéploiement). Sans ce ménage, le scan planifié du jour resterait bloqué."""
+    from sqlalchemy import update
+
+    from app.models import Backtest, Scan, utcnow
+
+    with SessionLocal() as db:
+        n = 0
+        for model in (Scan, Backtest):
+            n += db.execute(update(model).where(model.status.in_(("pending", "running"))).values(
+                status="failed", error="Interrompu par un redémarrage du serveur",
+                finished_at=utcnow())).rowcount
+        db.commit()
+    return n
