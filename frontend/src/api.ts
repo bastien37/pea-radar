@@ -35,9 +35,11 @@ export interface User { id: number; email: string; is_admin: boolean }
 export interface Headline { title: string; source: string; published: string; link: string }
 
 export interface News {
-  status: "ok" | "no_key" | "no_news" | "error";
+  status: "ok" | "no_key" | "no_news" | "quota" | "error";
   headlines: Headline[];
   model: string | null;
+  error?: string;
+  cached?: boolean;
   sentiment?: number;
   confidence?: number;
   summary?: string;

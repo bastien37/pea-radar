@@ -10,6 +10,7 @@ from dataclasses import asdict
 
 import numpy as np
 import pandas as pd
+from sqlalchemy import select
 
 from app.analysis import news_eval
 from app.analysis.calibration import MODEL_LABELS, Calibration, benchmark_forward, calibrate
@@ -30,7 +31,7 @@ from app.market.fundamentals import days_to_earnings, fundamental_score, get_fun
 from app.market.provider import get_provider
 from app.models import Opportunity, Scan, utcnow
 from app.news.fetch import fetch_headlines
-from app.news.llm import analyse_news
+from app.news.llm import NewsQuota, analyse_news, headlines_key
 from app.universe import BENCHMARK_ETF, INDEX_LABEL, INDEX_TICKER, load_etfs, load_universe
 
 log = logging.getLogger(__name__)
@@ -197,6 +198,20 @@ def build_opportunity(row: dict, ctx: dict, pooled: pd.DataFrame, cal: Calibrati
     }
 
 
+def recent_news_analyses(tickers: list[str], limit: int = 2000) -> dict[str, dict[str, dict]]:
+    """Derniers avis valides de l'IA par titre et par lot de titres de presse : un lot inchangé
+    reprend son analyse au lieu de consommer le quota gratuit (50 requêtes par jour)."""
+    out: dict[str, dict[str, dict]] = {}
+    with SessionLocal() as db:
+        rows = db.scalars(select(Opportunity).where(Opportunity.ticker.in_(tickers))
+                          .order_by(Opportunity.id.desc()).limit(limit))
+        for o in rows:
+            news = o.news or {}
+            if news.get("status") == "ok" and news.get("headlines"):
+                out.setdefault(o.ticker, {}).setdefault(headlines_key(news["headlines"]), news)
+    return out
+
+
 def apply_context(opp: dict, news: dict, market: dict | None = None, news_bonus: bool = True) -> dict:
     """Ajuste le score (±10 points max) et le risque selon l'actualité, le marché et le calendrier.
 
@@ -280,16 +295,21 @@ def run_scan(scan_id: int) -> None:
         fundamentals = get_fundamentals([r["ticker"] for r in shortlist])
         picks = select_top(shortlist, fundamentals, s.top_n, s.max_per_sector, s.fundamental_weight, policy)
 
-        opps = []
+        opps, quota = [], NewsQuota()
+        previous = recent_news_analyses([r["ticker"] for r in picks])
         for i, row in enumerate(picks, 1):
             _set(scan_id, progress=f"Analyse des actualités ({i}/{len(picks)}) : {row['name']}")
             opp = build_opportunity(row, ctx[row["ticker"]], pooled, cal)
             headlines = fetch_headlines(row["name"], s.news_max_headlines)
-            news = analyse_news(row["name"], row["ticker"], headlines)
+            calls = quota.calls
+            news = analyse_news(row["name"], row["ticker"], headlines, quota,
+                                previous.get(row["ticker"], {}).get(headlines_key(headlines)))
             opp["details"]["beat_edge"] = row["beat_edge"]
             opps.append(apply_context(opp, news, market, news_bonus))
-            if news["status"] in ("ok", "error"):  # un appel IA a réellement eu lieu
+            if quota.calls > calls:  # un appel IA a réellement eu lieu
                 time.sleep(s.news_pause_seconds)
+        log.info("Scan %s : %s appel(s) à l'IA%s", scan_id, quota.calls,
+                 " (quota gratuit du jour épuisé)" if quota.exhausted else "")
         opps.sort(key=lambda o: (o["details"]["beat_edge"], o["adjusted_score"]), reverse=True)
 
         with SessionLocal() as db:

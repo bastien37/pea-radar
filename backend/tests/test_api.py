@@ -212,7 +212,52 @@ def test_llm_parses_fenced_json(monkeypatch):
 def test_llm_rejects_out_of_range_output(monkeypatch):
     calls = _fake_openrouter(monkeypatch, '{"sentiment": 9, "confidence": 1, "summary": "x"}')
     out = llm.analyse_news("Airbus", "AIR.PA", HEADLINES)
-    assert out["status"] == "error" and len(calls) == 3
+    assert out["status"] == "error" and len(calls) == 2  # 2 tentatives au plus : le quota est compté
+
+
+def _fake_openrouter_error(monkeypatch, status, message, response_headers=None):
+    from pydantic import SecretStr
+
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", SecretStr("sk-test"))
+    monkeypatch.setattr(llm.time, "sleep", lambda _: None)
+    calls = []
+
+    def post(url, json, headers, timeout):
+        calls.append(json)
+        return httpx.Response(status, json={"error": {"message": message}}, headers=response_headers or {},
+                              request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(llm.httpx, "post", post)
+    return calls
+
+
+def test_llm_stops_calling_once_daily_free_quota_is_exhausted(monkeypatch):
+    calls = _fake_openrouter_error(monkeypatch, 429, "Rate limit exceeded: free-models-per-day")
+    quota = llm.NewsQuota()
+    first = llm.analyse_news("Airbus", "AIR.PA", HEADLINES, quota)
+    assert first["status"] == "quota" and "HTTP 429" in first["error"] and quota.exhausted
+    assert llm.analyse_news("Safran", "SAF.PA", HEADLINES, quota)["status"] == "quota"
+    assert len(calls) == 1  # plus aucun appel une fois le quota du jour épuisé
+
+
+def test_llm_reports_refusals_without_retrying(monkeypatch):
+    calls = _fake_openrouter_error(monkeypatch, 404, "No endpoints found for openrouter/free")
+    out = llm.analyse_news("Airbus", "AIR.PA", HEADLINES)
+    assert out["status"] == "error" and out["error"].startswith("HTTP 404 : No endpoints") and len(calls) == 1
+
+
+def test_llm_reuses_previous_analysis_of_identical_headlines(monkeypatch):
+    calls = _fake_openrouter(monkeypatch, "inutile")
+    cached = {"status": "ok", "sentiment": 0.3, "confidence": 0.5, "summary": "x", "headlines": HEADLINES}
+    out = llm.analyse_news("Airbus", "AIR.PA", HEADLINES, cache=cached)
+    assert out["status"] == "ok" and out["cached"] is True and out["sentiment"] == 0.3 and calls == []
+    assert llm.headlines_key(HEADLINES) == llm.headlines_key(list(reversed(HEADLINES)))
+
+
+def test_llm_finds_json_among_text():
+    text = 'Voici {mon avis} :\n```json\n{"sentiment": -0.2, "confidence": 0.6, "summary": "ok"}\n``` fin'
+    assert llm._extract_json(text)["sentiment"] == -0.2
 
 
 def test_llm_without_key_or_news():

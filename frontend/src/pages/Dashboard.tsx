@@ -28,8 +28,10 @@ function NewsBlock({ news }: { news: News }) {
   if (news.status === "no_key")
     return <p className="muted small">Analyse IA désactivée : renseignez OPENROUTER_API_KEY côté serveur.</p>;
   if (news.status === "no_news") return <p className="muted small">Aucune actualité récente trouvée.</p>;
+  if (news.status === "quota")
+    return <p className="muted small">Analyse IA non faite : quota gratuit d'OpenRouter épuisé pour aujourd'hui (50 requêtes par jour, remis à zéro à 1 h du matin). Elle reprendra au prochain scan.</p>;
   if (news.status === "error")
-    return <p className="muted small">Analyse IA indisponible pour ce titre (quota ou réponse invalide).</p>;
+    return <p className="muted small">Analyse IA indisponible pour ce titre{news.error ? ` (${news.error})` : ""}.</p>;
   const s = news.sentiment ?? 0;
   return (
     <div className="news">
@@ -45,7 +47,10 @@ function NewsBlock({ news }: { news: News }) {
       {!!news.catalysts?.length && <p className="small pos">+ {news.catalysts.join(" · ")}</p>}
       {!!news.risks?.length && <p className="small neg">− {news.risks.join(" · ")}</p>}
       <details>
-        <summary className="small muted">{news.headlines.length} titres analysés par {news.model}</summary>
+        <summary className="small muted">
+          {news.headlines.length} titres analysés par {news.model}
+          {news.cached && " · avis repris d'un scan précédent (titres inchangés, sans appel à l'IA)"}
+        </summary>
         <ul className="small">
           {news.headlines.map((h) => (
             <li key={h.link}>

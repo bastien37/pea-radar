@@ -38,21 +38,64 @@ class NewsAnalysis(BaseModel):
     risk_adjustment: Literal[-1, 0, 1] = 0
 
 
+class NewsQuota:
+    """Suivi du quota gratuit d'OpenRouter pendant un scan (50 requêtes par jour sans crédits,
+    tentatives échouées comprises) : une fois épuisé, on n'appelle plus l'IA jusqu'au scan suivant."""
+
+    def __init__(self) -> None:
+        self.exhausted = False
+        self.calls = 0
+
+
 def _extract_json(text: str) -> dict:
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end <= start:
-        raise ValueError("aucun objet JSON dans la réponse")
-    return json.loads(text[start : end + 1])
+    """Premier objet JSON valide de la réponse (certains modèles l'entourent de texte ou de ```)."""
+    text = text.replace("```json", "```").replace("```", "\n")
+    decoder = json.JSONDecoder()
+    for start in (k for k, ch in enumerate(text) if ch == "{"):
+        try:
+            obj, _ = decoder.raw_decode(text[start:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and "sentiment" in obj:
+            return obj
+    raise ValueError("aucun objet JSON exploitable dans la réponse")
 
 
-def analyse_news(name: str, ticker: str, headlines: list[dict]) -> dict:
-    """Retourne {"status": "ok"|"no_key"|"no_news"|"error", ...}."""
+def _error_message(r: httpx.Response) -> str:
+    """Code HTTP et message d'erreur d'OpenRouter (jamais les en-têtes : ils portent la clé)."""
+    try:
+        msg = str(r.json().get("error", {}).get("message", ""))
+    except ValueError:
+        msg = ""
+    return f"HTTP {r.status_code}" + (f" : {msg[:160]}" if msg else "")
+
+
+def _daily_quota_hit(r: httpx.Response) -> bool:
+    return r.headers.get("X-RateLimit-Remaining") == "0" or "per-day" in r.text or "per day" in r.text
+
+
+def headlines_key(headlines: list[dict]) -> str:
+    """Identité d'un lot de titres : même lot, même analyse (inutile de redemander à l'IA)."""
+    return "\n".join(sorted(h["title"] for h in headlines))
+
+
+def analyse_news(name: str, ticker: str, headlines: list[dict], quota: NewsQuota | None = None,
+                 cache: dict | None = None) -> dict:
+    """Retourne {"status": "ok"|"no_key"|"no_news"|"quota"|"error", ...}.
+
+    `cache` : analyse précédente du même titre avec exactement les mêmes titres de presse ; elle
+    est reprise telle quelle (« cached ») au lieu de consommer le quota gratuit."""
     s = get_settings()
     base = {"headlines": headlines, "model": None}
     if not headlines:
         return {**base, "status": "no_news"}
     if s.openrouter_api_key is None:
         return {**base, "status": "no_key"}
+    if cache and cache.get("status") == "ok":
+        return {**cache, "headlines": headlines, "cached": True}
+    quota = quota or NewsQuota()
+    if quota.exhausted:
+        return {**base, "status": "quota"}
 
     listing = "\n".join(f"- [{h['published']}] {h['title']} ({h['source']})" for h in headlines)
     payload = {
@@ -70,15 +113,25 @@ def analyse_news(name: str, ticker: str, headlines: list[dict]) -> dict:
         "X-Title": "PEA Radar",
     }
     last_error = "inconnue"
-    for attempt in range(3):
+    for attempt in range(2):  # chaque tentative, même ratée, compte dans le quota du jour
+        quota.calls += 1
         try:
             r = httpx.post(f"{s.openrouter_base_url}/chat/completions", json=payload,
                            headers=headers, timeout=s.openrouter_timeout_seconds)
-            if r.status_code in (429, 502, 503):
-                last_error = f"HTTP {r.status_code}"
-                time.sleep(2 * (attempt + 1))
+            if r.status_code == 429 and _daily_quota_hit(r):
+                quota.exhausted = True
+                log.warning("Quota gratuit OpenRouter épuisé pour aujourd'hui (%s)", _error_message(r))
+                return {**base, "status": "quota", "error": _error_message(r)}
+            if r.status_code in (429, 502, 503):  # limite par minute ou fournisseur saturé
+                last_error = _error_message(r)
+                time.sleep(5 * (attempt + 1))
                 continue
-            r.raise_for_status()
+            if r.status_code >= 400:
+                last_error = _error_message(r)
+                log.warning("Analyse IA refusée pour %s : %s", ticker, last_error)
+                if r.status_code < 500:
+                    break  # requête refusée (clé, crédits, modèle) : réessayer ne servirait à rien
+                continue
             body = r.json()
             content = body["choices"][0]["message"]["content"] or ""
             analysis = NewsAnalysis.model_validate(_extract_json(content))
