@@ -71,7 +71,7 @@ export interface Opportunity {
 }
 
 /** Probabilité calibrée que le titre fasse mieux que l'ETF CAC 40 sur l'horizon. */
-export interface BeatIndex { probability_pct: number; base_rate_pct: number; horizon: number; skill_pct: number | null }
+export interface BeatIndex { probability_pct: number; base_rate_pct: number; horizon: number; skill_pct: number | null; model?: string }
 
 /** Règles appliquées par le scan, décidées par les mesures de fiabilité. */
 export interface ScanPolicy {
@@ -82,6 +82,8 @@ export interface ScanPolicy {
 export interface CalibrationReport {
   horizon: number; test_years: number[]; samples: number; base_rate_pct: number;
   brier: number; brier_naive: number; skill_pct: number;
+  model?: "bins" | "logit"; model_label?: string; skill_by_model_pct?: Partial<Record<"bins" | "logit", number>>;
+  factors?: { factor: string; label: string; effect_pct: number }[];
   table: { from_pct: number; to_pct: number; predicted_pct: number; realized_pct: number; samples: number }[];
 }
 

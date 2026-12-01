@@ -16,7 +16,7 @@ describe("PredictionQuality", () => {
       url.endsWith("/scans/latest") ? { current: null, result: { market: { calibration: { "40": report } } } } : news,
     ), { status: 200 })));
     render(<PredictionQuality />);
-    expect(await screen.findByText(/ne fait pas mieux que « toujours le taux moyen »/)).toBeTruthy();
+    expect(await screen.findByText(/Aucun modèle ne fait mieux que « toujours le taux moyen »/)).toBeTruthy();
     expect(await screen.findByText(/Pas encore assez d'avis/)).toBeTruthy();
     expect(screen.getByText(/12 avis arrivés à terme, 30 en attente/)).toBeTruthy();
   });

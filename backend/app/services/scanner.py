@@ -12,9 +12,10 @@ import numpy as np
 import pandas as pd
 
 from app.analysis import news_eval
-from app.analysis.calibration import benchmark_forward, calibrate, predict
-from app.analysis.indicators import compute_all, sma
+from app.analysis.calibration import MODEL_LABELS, Calibration, benchmark_forward, calibrate
+from app.analysis.indicators import TRADING_DAYS, compute_all, sma
 from app.analysis.scoring import (
+    CALIBRATION_HORIZONS,
     RISK_LABELS,
     WEIGHTS,
     estimate,
@@ -54,7 +55,13 @@ def analyse_universe(histories: dict[str, pd.DataFrame]) -> tuple[list[dict], di
         scores = score_series(ind)
         if not np.isfinite(scores.iloc[-1]):
             continue
-        study = forward_returns(ind["Close"]).assign(score=scores).dropna(subset=["score"])
+        close = ind["Close"]
+        study = forward_returns(close, CALIBRATION_HORIZONS).assign(
+            score=scores,
+            mom_12_1=close.shift(21) / close.shift(TRADING_DAYS) - 1,  # 12 mois hors dernier mois
+            volatility=ind["volatility"], dist_sma200=close / ind["sma200"] - 1,
+            drawdown_1y=ind["drawdown_1y"], ticker=ticker, sector=universe[ticker].sector,
+        ).dropna(subset=["score"])
         pooled.append(study)
         last, sub = ind.iloc[-1], subscores(ind).iloc[-1]
         ctx[ticker] = {"last": last, "sub": sub, "study": study}
@@ -69,7 +76,12 @@ def analyse_universe(histories: dict[str, pd.DataFrame]) -> tuple[list[dict], di
     ranking.sort(key=lambda x: x["score"], reverse=True)
     for i, row in enumerate(ranking, 1):
         row["rank"] = i
-    return ranking, ctx, (pd.concat(pooled) if pooled else pd.DataFrame())
+    if not pooled:
+        return ranking, ctx, pd.DataFrame()
+    pooled = pd.concat(pooled)
+    pooled["ticker"] = pooled["ticker"].astype("category")
+    pooled["sector"] = pooled["sector"].astype("category")
+    return ranking, ctx, pooled
 
 
 def market_regime(index: pd.DataFrame | None) -> dict | None:
@@ -101,19 +113,21 @@ def etf_table(histories: dict[str, pd.DataFrame]) -> list[dict]:
 RANK_HORIZON = 40  # horizon de référence pour classer par probabilité
 
 
-def ranking_policy(models: dict, reports: dict) -> dict:
-    """Classer par probabilité de battre l'ETF seulement si elle s'est montrée fiable hors
+def ranking_policy(cal: Calibration) -> dict:
+    """Classer par probabilité de battre la référence seulement si elle s'est montrée fiable hors
     échantillon (gain positif face à « toujours le taux moyen ») ; sinon, par la note."""
-    report, model = reports.get(RANK_HORIZON), models.get(RANK_HORIZON)
+    report, model = cal.reports.get(RANK_HORIZON), cal.models.get(RANK_HORIZON)
     active = bool(report and model and report["skill_pct"] > 0)
     return {"by_probability": active, "horizon": RANK_HORIZON,
-            "skill_pct": report["skill_pct"] if report else None, "model": model if active else None}
+            "skill_pct": report["skill_pct"] if report else None,
+            "base_rate": model["base_rate"] if active else None,
+            "probs": cal.current.get(RANK_HORIZON, {}) if active else {}}
 
 
-def beat_edge(policy: dict, score: float) -> float:
+def beat_edge(policy: dict, ticker: str) -> float:
     """Écart (points de %) entre la probabilité du titre et le taux moyen ; 0 si inactif."""
-    m = policy.get("model")
-    return round((predict(m, score) - m["base_rate"]) * 100, 1) if m else 0.0
+    p = policy.get("probs", {}).get(ticker)
+    return round((p - policy["base_rate"]) * 100, 1) if p is not None else 0.0
 
 
 def select_top(ranking: list[dict], fundamentals: dict[str, dict], top_n: int,
@@ -133,7 +147,7 @@ def select_top(ranking: list[dict], fundamentals: dict[str, dict], top_n: int,
             else round(row["score"] + weight * (f_score - 50), 1)
         candidates.append({**row, "global_score": global_score, "fundamentals": f or {},
                            "fundamental_score": f_score, "fundamental_parts": parts,
-                           "beat_edge": beat_edge(policy, row["score"])})
+                           "beat_edge": beat_edge(policy, row["ticker"])})
     candidates.sort(key=lambda x: (x["beat_edge"], x["global_score"]), reverse=True)
     picks, per_sector = [], {}
     for c in candidates:
@@ -146,16 +160,17 @@ def select_top(ranking: list[dict], fundamentals: dict[str, dict], top_n: int,
     return picks
 
 
-def build_opportunity(row: dict, ctx: dict, pooled: pd.DataFrame, models: dict | None = None,
-                      reports: dict | None = None) -> dict:
+def build_opportunity(row: dict, ctx: dict, pooled: pd.DataFrame, cal: Calibration | None = None) -> dict:
     last, sub, study = ctx["last"], ctx["sub"], ctx["study"]
     est = estimate(row["score"], study, pooled, float(last["atr_pct"]))
-    model = (models or {}).get(est.holding_days)
-    report = (reports or {}).get(est.holding_days)
-    beat = None if model is None else {  # probabilité calibrée de battre l'ETF CAC 40
-        "probability_pct": round(predict(model, row["score"]) * 100, 1),
+    cal = cal or Calibration()
+    model, report = cal.models.get(est.holding_days), cal.reports.get(est.holding_days)
+    prob = cal.current.get(est.holding_days, {}).get(row["ticker"])
+    beat = None if model is None or prob is None else {  # probabilité calibrée de battre la référence
+        "probability_pct": round(prob * 100, 1),
         "base_rate_pct": round(model["base_rate"] * 100, 1), "horizon": est.holding_days,
         "skill_pct": report["skill_pct"] if report else None,
+        "model": MODEL_LABELS[model["kind"]],
     }
     return {
         "ticker": row["ticker"], "name": row["name"], "price": row["price"],
@@ -250,16 +265,16 @@ def run_scan(scan_id: int) -> None:
             raise RuntimeError("Historique insuffisant pour calculer les scores")
         market = market_regime(histories.get(INDEX_TICKER))
         _set(scan_id, progress="Calibration des probabilités")
-        models, reports = calibrate(
+        cal = calibrate(
             pooled, benchmark_forward(histories.get(BENCHMARK_ETF), histories.get(INDEX_TICKER)))
 
-        policy = ranking_policy(models, reports)
+        policy = ranking_policy(cal)
         with SessionLocal() as db:
             news_review = news_eval.evaluate_recorded(db, histories)
         news_bonus = news_eval.bonus_applies(news_review["verdict"])
 
         _set(scan_id, progress="Données fondamentales de la présélection")
-        presorted = sorted(ranking, key=lambda r: (beat_edge(policy, r["score"]), r["score"]), reverse=True)
+        presorted = sorted(ranking, key=lambda r: (beat_edge(policy, r["ticker"]), r["score"]), reverse=True)
         shortlist = presorted[: 2 * s.top_n]
         fundamentals = get_fundamentals([r["ticker"] for r in shortlist])
         picks = select_top(shortlist, fundamentals, s.top_n, s.max_per_sector, s.fundamental_weight, policy)
@@ -267,7 +282,7 @@ def run_scan(scan_id: int) -> None:
         opps = []
         for i, row in enumerate(picks, 1):
             _set(scan_id, progress=f"Analyse des actualités ({i}/{len(picks)}) : {row['name']}")
-            opp = build_opportunity(row, ctx[row["ticker"]], pooled, models, reports)
+            opp = build_opportunity(row, ctx[row["ticker"]], pooled, cal)
             headlines = fetch_headlines(row["name"], s.news_max_headlines)
             news = analyse_news(row["name"], row["ticker"], headlines)
             opp["details"]["beat_edge"] = row["beat_edge"]
@@ -281,7 +296,7 @@ def run_scan(scan_id: int) -> None:
             scan.ranking = ranking
             scan.market = {"regime": market, "etfs": etf_table(histories),
                            "issues": universe_issues(histories, ranking),
-                           "calibration": {str(h): r for h, r in reports.items()},
+                           "calibration": {str(h): r for h, r in cal.reports.items()},
                            "policy": {
                                "ranking_by_probability": policy["by_probability"],
                                "ranking_horizon": policy["horizon"],

@@ -32,10 +32,28 @@ function Calibration({ reports }: { reports: Record<string, CalibrationReport> }
         est prédite avec ce que l'on savait avant elle. Les titres ont battu l'ETF dans {fr(r.base_rate_pct)} % des cas.{" "}
         <strong>
           {useful
-            ? `Le score technique améliore la prédiction de ${fr(r.skill_pct, 2)} % par rapport à « toujours le taux moyen ».`
-            : `Le score technique ne fait pas mieux que « toujours le taux moyen » (${fr(r.skill_pct, 2)} %) : les probabilités affichées sur les cartes n'apportent pas d'information.`}
+            ? `Le modèle améliore la prédiction de ${fr(r.skill_pct, 2)} % par rapport à « toujours le taux moyen ».`
+            : `Aucun modèle ne fait mieux que « toujours le taux moyen » (${fr(r.skill_pct, 2)} %) : les probabilités affichées sur les cartes n'apportent pas d'information.`}
         </strong>
       </p>
+      {r.skill_by_model_pct && (
+        <p className="small">
+          Modèle retenu : <strong>{r.model_label ?? "tranches de score"}</strong>
+          {" "}({Object.entries(r.skill_by_model_pct).map(([k, v]) =>
+            `${k === "logit" ? "multi-facteurs" : "tranches de score"} ${fr(v, 2)} %`).join(" · ")}).
+        </p>
+      )}
+      {r.factors && r.factors.length > 0 && (
+        <table>
+          <thead><tr><th>Facteur (modèle multi-facteurs)</th><th title="Écart de probabilité entre le titre le mieux et le moins bien classé du jour sur ce facteur, à autres facteurs égaux">Effet</th></tr></thead>
+          <tbody>
+            {r.factors.map((f) => (
+              <tr key={f.factor}><td>{f.label}</td>
+                <td className={f.effect_pct >= 0 ? "pos" : "neg"}>{f.effect_pct > 0 ? "+" : ""}{fr(f.effect_pct)} pts</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {r.table.length > 0 && (
         <table>
           <thead><tr><th>Probabilité annoncée</th><th>Moyenne annoncée</th><th>Réalisé</th><th>Cas</th></tr></thead>

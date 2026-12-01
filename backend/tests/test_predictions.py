@@ -25,8 +25,8 @@ def _pooled(informative: bool, seed: int = 0) -> tuple[pd.DataFrame, pd.DataFram
 
 
 def test_calibration_detects_an_informative_score():
-    models, reports = calibration.calibrate(*_pooled(informative=True))
-    m = models[20]
+    cal = calibration.calibrate(*_pooled(informative=True))
+    m, reports = cal.models[20], cal.reports
     assert calibration.predict(m, 95) > 0.6 > 0.4 > calibration.predict(m, 5)
     r = reports[20]
     assert r["skill_pct"] > 3 and len(r["test_years"]) == calibration.TEST_YEARS
@@ -35,8 +35,9 @@ def test_calibration_detects_an_informative_score():
 
 
 def test_calibration_shows_no_skill_for_a_random_score():
-    models, reports = calibration.calibrate(*_pooled(informative=False))
-    assert abs(calibration.predict(models[20], 95) - 0.5) < 0.05
+    cal = calibration.calibrate(*_pooled(informative=False))
+    reports = cal.reports
+    assert abs(calibration.predict(cal.models[20], 95) - 0.5) < 0.05
     assert reports[20]["skill_pct"] < 0.5  # pas mieux que le taux moyen
 
 
@@ -117,15 +118,37 @@ def test_news_bonus_is_cut_unless_useful_or_undecided():
 def test_ranking_by_probability_only_when_reliable():
     from app.services.scanner import beat_edge, ranking_policy, select_top
 
-    model = {"base_rate": 0.5, "probs": [0.5] * 5 + [0.7, 0.5, 0.5, 0.5, 0.3]}  # 50-60 : 70 %, 90+ : 30 %
-    assert not ranking_policy({40: model}, {40: {"skill_pct": -0.1}})["by_probability"]
-    off = ranking_policy({40: model}, {40: {"skill_pct": -0.1}})
-    on = ranking_policy({40: model}, {40: {"skill_pct": 1.5}})
-    assert on["by_probability"] and beat_edge(on, 55) == 20.0 and beat_edge(on, 95) == -20.0
-    assert beat_edge(off, 55) == 0.0
+    model = {"kind": "logit", "base_rate": 0.5}
+    probs = {"A": 0.3, "B": 0.7}
+    off = ranking_policy(calibration.Calibration({40: model}, {40: {"skill_pct": -0.1}}, {40: probs}))
+    on = ranking_policy(calibration.Calibration({40: model}, {40: {"skill_pct": 1.5}}, {40: probs}))
+    assert not off["by_probability"] and on["by_probability"]
+    assert beat_edge(on, "B") == 20.0 and beat_edge(on, "A") == -20.0 and beat_edge(off, "B") == 0.0
     rows = [{"ticker": t, "name": t, "sector": t, "score": sc} for t, sc in (("A", 95), ("B", 55))]
     assert [r["ticker"] for r in select_top(rows, {}, 2, 4, 0.2, off)] == ["A", "B"]  # par la note
     assert [r["ticker"] for r in select_top(rows, {}, 2, 4, 0.2, on)] == ["B", "A"]  # par probabilité
+
+
+def test_multifactor_model_wins_when_momentum_predicts():
+    """Le score technique est du bruit, le momentum prédit : le modèle multi-facteurs doit être
+    retenu, et le momentum ressortir comme le facteur qui compte."""
+    rng = np.random.default_rng(3)
+    dates = pd.bdate_range("2017-01-02", "2024-12-31")
+    parts = []
+    for k in range(40):
+        mom = rng.normal(0, 0.2, len(dates))
+        parts.append(pd.DataFrame({h: mom / 10 + rng.normal(0, 0.05, len(dates)) for h in (20, 40)},
+                                  index=dates).assign(
+            score=rng.uniform(0, 100, len(dates)), mom_12_1=mom,
+            volatility=rng.uniform(0.1, 0.4, len(dates)), ticker=f"T{k}", sector=f"S{k % 4}"))
+    pooled = pd.concat(parts)
+    bench = pd.DataFrame({h: np.zeros(len(dates)) for h in (20, 40)}, index=dates)
+    cal = calibration.calibrate(pooled, bench)
+    r = cal.reports[40]
+    assert r["model"] == "logit" and r["skill_by_model_pct"]["logit"] > 3 > r["skill_by_model_pct"]["bins"]
+    effects = {f["factor"]: f["effect_pct"] for f in r["factors"]}
+    assert effects["mom_12_1"] > 20 and abs(effects["score"]) < 3
+    assert set(cal.current[40]) == {f"T{k}" for k in range(40)}  # une probabilité du jour par titre
 
 
 def test_scan_records_its_policy(auth_client):

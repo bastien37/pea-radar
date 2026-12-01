@@ -125,14 +125,16 @@ dépasse 35 %, ±1 selon l'actualité, +1 en marché défavorable. Stop suggér�
 `openrouter/free` (`OPENROUTER_MODEL`), qui renvoie sentiment, confiance, synthèse, catalyseurs et
 risques. Le score est ajusté de ±10 points au plus.
 
-**Probabilité de faire mieux que l'ETF CAC 40** (`analysis/calibration.py`) : pour chaque jour de
-l'historique de chaque titre, le score technique et la réponse à « a-t-il battu l'ETF CAC 40
-(dividendes réinvestis ; l'indice avant la création de l'ETF) sur 10 à 90 séances ? ». La
-probabilité d'un score est la fréquence observée dans sa tranche de 10 points, lissée vers le taux
-moyen. Fiabilité mesurée hors échantillon sur les 5 dernières années (chaque année prédite avec ce
-que l'on savait avant elle) : score de Brier comparé à « toujours le taux moyen », et tableau
-annoncé / réalisé dans l'écran Simulation. Ne porte que sur le score technique (fondamentaux et
-actualité ne se rejouent pas).
+**Probabilité de faire mieux que l'ETF de référence** (`analysis/calibration.py`) : pour chaque
+jour de l'historique de chaque titre, ses facteurs et la réponse à « a-t-il battu l'ETF de référence
+(dividendes réinvestis ; l'indice avant la création de l'ETF) sur 10 à 250 séances ? ». Deux modèles
+en concurrence par horizon : fréquence par tranche de 10 points de score technique, ou régression
+logistique pénalisée sur les rangs du jour de cinq facteurs (score technique, momentum 12 mois hors
+dernier mois, volatilité 60 séances, écart à la moyenne 200 séances, repli sur un an) et le secteur.
+Fiabilité mesurée hors échantillon sur les 5 dernières années (chaque année prédite avec ce que l'on
+savait avant elle) : score de Brier comparé à « toujours le taux moyen » ; le meilleur modèle est
+retenu, avec l'effet de chaque facteur et le tableau annoncé / réalisé dans l'écran Simulation.
+Fondamentaux et actualité n'y entrent pas (ils ne se rejouent pas sur le passé).
 
 **Bilan de l'IA des actualités** (`analysis/news_eval.py`, `GET /api/opportunities/news-evaluation`) :
 chaque avis enregistré est confronté à l'écart entre le titre et l'ETF CAC 40 sur les 20 séances

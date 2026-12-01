@@ -11,7 +11,10 @@ import numpy as np
 import pandas as pd
 
 WEIGHTS = {"trend": 0.30, "momentum": 0.25, "timing": 0.25, "volume": 0.10, "stability": 0.10}
-HORIZONS = [10, 20, 40, 60, 90]  # jours de bourse
+HORIZONS = [10, 20, 40, 60, 90]  # jours de bourse (horizon affiché sur les cartes)
+# La probabilité de battre la référence est aussi mesurée sur des horizons longs, où les facteurs
+# connus (momentum, faible volatilité) agissent davantage.
+CALIBRATION_HORIZONS = [*HORIZONS, 120, 250]
 MIN_SAMPLES = 30
 SCORE_TOLERANCE = 5.0
 RISK_LABELS = {1: "Faible", 2: "Modéré", 3: "Moyen", 4: "Élevé", 5: "Très élevé"}
@@ -63,8 +66,8 @@ def risk_level(volatility: float, drawdown_1y: float) -> int:
     return min(level, 5)
 
 
-def forward_returns(close: pd.Series) -> pd.DataFrame:
-    return pd.DataFrame({h: close.shift(-h) / close - 1 for h in HORIZONS})
+def forward_returns(close: pd.Series, horizons: list[int] = HORIZONS) -> pd.DataFrame:
+    return pd.DataFrame({h: close.shift(-h) / close - 1 for h in horizons})
 
 
 @dataclass
