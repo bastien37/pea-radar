@@ -96,3 +96,40 @@ def test_scan_exposes_probability_and_news_evaluation(auth_client):
     assert 0 <= beat["probability_pct"] <= 100 and beat["horizon"] > 0
     ev = auth_client.get("/api/opportunities/news-evaluation").json()
     assert ev["verdict"] == "insuffisant" and ev["horizon"] == 20
+
+
+def test_news_bonus_is_cut_unless_useful_or_undecided():
+    from app.services.scanner import apply_context
+
+    assert news_eval.bonus_applies("insuffisant") and news_eval.bonus_applies("utile")
+    assert not news_eval.bonus_applies("sans effet démontré") and not news_eval.bonus_applies("trompeur")
+    news = {"status": "ok", "sentiment": 1.0, "confidence": 1.0, "risk_adjustment": 0}
+
+    def opp():
+        return {"score": 60, "risk_level": 2, "details": {"global_score": 60}}
+
+    assert apply_context(opp(), news)["adjusted_score"] == 70
+    cut = apply_context(opp(), news, news_bonus=False)
+    assert cut["adjusted_score"] == 60 and cut["details"]["news_bonus_applied"] is False
+    assert cut["news"] == news  # l'avis reste enregistré pour que le bilan continue
+
+
+def test_ranking_by_probability_only_when_reliable():
+    from app.services.scanner import beat_edge, ranking_policy, select_top
+
+    model = {"base_rate": 0.5, "probs": [0.5] * 5 + [0.7, 0.5, 0.5, 0.5, 0.3]}  # 50-60 : 70 %, 90+ : 30 %
+    assert not ranking_policy({40: model}, {40: {"skill_pct": -0.1}})["by_probability"]
+    off = ranking_policy({40: model}, {40: {"skill_pct": -0.1}})
+    on = ranking_policy({40: model}, {40: {"skill_pct": 1.5}})
+    assert on["by_probability"] and beat_edge(on, 55) == 20.0 and beat_edge(on, 95) == -20.0
+    assert beat_edge(off, 55) == 0.0
+    rows = [{"ticker": t, "name": t, "sector": t, "score": sc} for t, sc in (("A", 95), ("B", 55))]
+    assert [r["ticker"] for r in select_top(rows, {}, 2, 4, 0.2, off)] == ["A", "B"]  # par la note
+    assert [r["ticker"] for r in select_top(rows, {}, 2, 4, 0.2, on)] == ["B", "A"]  # par probabilité
+
+
+def test_scan_records_its_policy(auth_client):
+    daily_scan()
+    policy = auth_client.get("/api/scans/latest").json()["result"]["market"]["policy"]
+    assert policy["news_verdict"] == "insuffisant" and policy["news_bonus"] is True
+    assert isinstance(policy["ranking_by_probability"], bool) and policy["ranking_horizon"] == 40

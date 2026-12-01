@@ -17,4 +17,17 @@ describe("Dashboard", () => {
     expect(screen.getByRole("progressbar")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /scan|analyse/i })).toBeNull();
   });
+
+  it("indique comment le top a été classé et si le bonus d'actualité est coupé", async () => {
+    const policy = { ranking_by_probability: false, ranking_horizon: 40, ranking_skill_pct: -0.3,
+      news_bonus: false, news_verdict: "sans effet démontré" };
+    const result = { id: 1, status: "done", finished_at: "2026-12-01T09:30:00Z", opportunities: [], ranking: [],
+      market: { regime: null, etfs: [], issues: [], policy } };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
+      url.endsWith("/scans/latest") ? { current: result, result } : url.endsWith("/alerts") ? [] : null,
+    ), { status: 200 })));
+    render(<MemoryRouter><Dashboard /></MemoryRouter>);
+    expect(await screen.findByText(/par note \(la probabilité de battre l'ETF n'est pas fiable/)).toBeTruthy();
+    expect(screen.getByText(/coupé \(IA sans effet démontré\)/)).toBeTruthy();
+  });
 });

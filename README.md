@@ -140,6 +140,12 @@ suivantes, à raison d'un avis par titre toutes les 4 semaines (fenêtres indép
 (utile, trompeur, sans effet démontré) par corrélation de rang, à partir de 60 avis dont 15
 positifs et 15 négatifs.
 
+**Règles décidées par les mesures** (recalculées à chaque scan, affichées sous le titre de l'écran
+Actions) : le bonus d'actualité est coupé si le bilan de l'IA conclut « sans effet démontré » ou
+« trompeur » (les avis restent enregistrés pour que le bilan continue) ; si la probabilité de battre
+l'ETF est fiable hors échantillon à 40 séances (gain de Brier positif), elle devient le premier
+critère de présélection et de classement du top, la note départageant. Sinon, classement par la note.
+
 **ETF** : huit ETF éligibles PEA (`etfs.csv`) ont leur propre écran, séparé des actions ; ils
 ne sont pas notés par le scan (voir « Écran ETF »).
 

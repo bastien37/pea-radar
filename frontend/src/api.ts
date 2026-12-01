@@ -65,11 +65,19 @@ export interface Opportunity {
     earnings_warning: boolean;
     market_unfavorable: boolean;
     beat_index: BeatIndex | null;
+    beat_edge?: number;
+    news_bonus_applied?: boolean;
   };
 }
 
 /** Probabilité calibrée que le titre fasse mieux que l'ETF CAC 40 sur l'horizon. */
 export interface BeatIndex { probability_pct: number; base_rate_pct: number; horizon: number; skill_pct: number | null }
+
+/** Règles appliquées par le scan, décidées par les mesures de fiabilité. */
+export interface ScanPolicy {
+  ranking_by_probability: boolean; ranking_horizon: number; ranking_skill_pct: number | null;
+  news_bonus: boolean; news_verdict: string;
+}
 
 export interface CalibrationReport {
   horizon: number; test_years: number[]; samples: number; base_rate_pct: number;
@@ -106,7 +114,7 @@ export interface EtfRow {
 export interface ScanResult extends ScanInfo {
   opportunities: Opportunity[]; ranking: RankRow[];
   market: { regime: Regime | null; etfs: EtfRow[]; issues: { ticker: string; name: string; reason: string }[];
-            calibration?: Record<string, CalibrationReport> };
+            calibration?: Record<string, CalibrationReport>; policy?: ScanPolicy };
 }
 
 export interface Alert { id: number; kind: string; ticker: string; message: string; read: boolean; created_at: string }

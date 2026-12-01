@@ -91,11 +91,6 @@ def track(user: User = Depends(get_current_user), db: Session = Depends(get_db))
 @router.get("/opportunities/news-evaluation")
 def news_evaluation(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """L'avis de l'IA sur l'actualité a-t-il prédit la performance face à l'ETF CAC 40 ?"""
-    opps = db.scalars(select(Opportunity).order_by(Opportunity.id.desc()).limit(5000)).all()
-    opps = [o for o in opps if (o.news or {}).get("status") == "ok"]
-    histories = get_provider().history(sorted({o.ticker for o in opps} | {BENCHMARK_ETF, INDEX_TICKER}))
-    bench = histories.get(BENCHMARK_ETF)
-    if bench is None or bench.empty:
-        bench = histories.get(INDEX_TICKER)
-    obs, pending = news_eval.observations(opps, histories, bench)
-    return news_eval.evaluate(obs, pending)
+    tickers = db.scalars(select(Opportunity.ticker).distinct()).all()
+    histories = get_provider().history(sorted({*tickers, BENCHMARK_ETF, INDEX_TICKER}))
+    return news_eval.evaluate_recorded(db, histories)

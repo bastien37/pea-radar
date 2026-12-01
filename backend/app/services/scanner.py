@@ -11,6 +11,7 @@ from dataclasses import asdict
 import numpy as np
 import pandas as pd
 
+from app.analysis import news_eval
 from app.analysis.calibration import benchmark_forward, calibrate, predict
 from app.analysis.indicators import compute_all, sma
 from app.analysis.scoring import (
@@ -97,13 +98,33 @@ def etf_table(histories: dict[str, pd.DataFrame]) -> list[dict]:
     return rows
 
 
+RANK_HORIZON = 40  # horizon de référence pour classer par probabilité
+
+
+def ranking_policy(models: dict, reports: dict) -> dict:
+    """Classer par probabilité de battre l'ETF seulement si elle s'est montrée fiable hors
+    échantillon (gain positif face à « toujours le taux moyen ») ; sinon, par la note."""
+    report, model = reports.get(RANK_HORIZON), models.get(RANK_HORIZON)
+    active = bool(report and model and report["skill_pct"] > 0)
+    return {"by_probability": active, "horizon": RANK_HORIZON,
+            "skill_pct": report["skill_pct"] if report else None, "model": model if active else None}
+
+
+def beat_edge(policy: dict, score: float) -> float:
+    """Écart (points de %) entre la probabilité du titre et le taux moyen ; 0 si inactif."""
+    m = policy.get("model")
+    return round((predict(m, score) - m["base_rate"]) * 100, 1) if m else 0.0
+
+
 def select_top(ranking: list[dict], fundamentals: dict[str, dict], top_n: int,
-               max_per_sector: int, weight: float) -> list[dict]:
+               max_per_sector: int, weight: float, policy: dict | None = None) -> list[dict]:
     """Score global = technique ± bonus fondamental, puis top N plafonné par secteur.
 
     Le bonus est centré sur 50 : des fondamentaux moyens ou inconnus ne changent rien,
-    ce qui évite d'avantager les titres dont les données manquent.
+    ce qui évite d'avantager les titres dont les données manquent. Quand la probabilité de
+    battre l'ETF est fiable, elle passe en premier critère et le score global départage.
     """
+    policy = policy or {}
     candidates = []
     for row in ranking:
         f = fundamentals.get(row["ticker"])
@@ -111,8 +132,9 @@ def select_top(ranking: list[dict], fundamentals: dict[str, dict], top_n: int,
         global_score = row["score"] if f_score is None \
             else round(row["score"] + weight * (f_score - 50), 1)
         candidates.append({**row, "global_score": global_score, "fundamentals": f or {},
-                           "fundamental_score": f_score, "fundamental_parts": parts})
-    candidates.sort(key=lambda x: x["global_score"], reverse=True)
+                           "fundamental_score": f_score, "fundamental_parts": parts,
+                           "beat_edge": beat_edge(policy, row["score"])})
+    candidates.sort(key=lambda x: (x["beat_edge"], x["global_score"]), reverse=True)
     picks, per_sector = [], {}
     for c in candidates:
         if per_sector.get(c["sector"], 0) >= max_per_sector:
@@ -159,15 +181,21 @@ def build_opportunity(row: dict, ctx: dict, pooled: pd.DataFrame, models: dict |
     }
 
 
-def apply_context(opp: dict, news: dict, market: dict | None = None) -> dict:
-    """Ajuste le score (±10 points max) et le risque selon l'actualité, le marché et le calendrier."""
+def apply_context(opp: dict, news: dict, market: dict | None = None, news_bonus: bool = True) -> dict:
+    """Ajuste le score (±10 points max) et le risque selon l'actualité, le marché et le calendrier.
+
+    `news_bonus=False` : le bilan de l'IA n'a pas montré d'utilité, l'avis est enregistré (pour
+    que le bilan continue) mais ne change plus la note."""
     s = get_settings()
     d = opp["details"]
     opp["news"] = news
     opp["adjusted_score"] = d.get("global_score", opp["score"])
+    d["news_bonus_applied"] = news_bonus
     risk = opp["risk_level"]
     if news.get("status") == "ok":
-        opp["adjusted_score"] = round(opp["adjusted_score"] + 10 * news["sentiment"] * news["confidence"], 1)
+        if news_bonus:
+            bonus = 10 * news["sentiment"] * news["confidence"]
+            opp["adjusted_score"] = round(opp["adjusted_score"] + bonus, 1)
         risk += news["risk_adjustment"]
     d["market_unfavorable"] = bool(market and not market["favorable"])
     if d["market_unfavorable"]:
@@ -225,10 +253,16 @@ def run_scan(scan_id: int) -> None:
         models, reports = calibrate(
             pooled, benchmark_forward(histories.get(BENCHMARK_ETF), histories.get(INDEX_TICKER)))
 
+        policy = ranking_policy(models, reports)
+        with SessionLocal() as db:
+            news_review = news_eval.evaluate_recorded(db, histories)
+        news_bonus = news_eval.bonus_applies(news_review["verdict"])
+
         _set(scan_id, progress="Données fondamentales de la présélection")
-        shortlist = ranking[: 2 * s.top_n]
+        presorted = sorted(ranking, key=lambda r: (beat_edge(policy, r["score"]), r["score"]), reverse=True)
+        shortlist = presorted[: 2 * s.top_n]
         fundamentals = get_fundamentals([r["ticker"] for r in shortlist])
-        picks = select_top(shortlist, fundamentals, s.top_n, s.max_per_sector, s.fundamental_weight)
+        picks = select_top(shortlist, fundamentals, s.top_n, s.max_per_sector, s.fundamental_weight, policy)
 
         opps = []
         for i, row in enumerate(picks, 1):
@@ -236,17 +270,23 @@ def run_scan(scan_id: int) -> None:
             opp = build_opportunity(row, ctx[row["ticker"]], pooled, models, reports)
             headlines = fetch_headlines(row["name"], s.news_max_headlines)
             news = analyse_news(row["name"], row["ticker"], headlines)
-            opps.append(apply_context(opp, news, market))
+            opp["details"]["beat_edge"] = row["beat_edge"]
+            opps.append(apply_context(opp, news, market, news_bonus))
             if news["status"] in ("ok", "error"):  # un appel IA a réellement eu lieu
                 time.sleep(s.news_pause_seconds)
-        opps.sort(key=lambda o: o["adjusted_score"], reverse=True)
+        opps.sort(key=lambda o: (o["details"]["beat_edge"], o["adjusted_score"]), reverse=True)
 
         with SessionLocal() as db:
             scan = db.get(Scan, scan_id)
             scan.ranking = ranking
             scan.market = {"regime": market, "etfs": etf_table(histories),
                            "issues": universe_issues(histories, ranking),
-                           "calibration": {str(h): r for h, r in reports.items()}}
+                           "calibration": {str(h): r for h, r in reports.items()},
+                           "policy": {
+                               "ranking_by_probability": policy["by_probability"],
+                               "ranking_horizon": policy["horizon"],
+                               "ranking_skill_pct": policy["skill_pct"],
+                               "news_bonus": news_bonus, "news_verdict": news_review["verdict"]}}
             scan.opportunities = [Opportunity(rank=i, **o) for i, o in enumerate(opps, 1)]
             scan.status, scan.progress, scan.finished_at = "done", "Terminé", utcnow()
             db.commit()

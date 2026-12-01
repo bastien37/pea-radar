@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   type Alert, api, type Backtest, eur, type Latest, type News, type Opportunity, pct, type WalkForward, weeks,
+  type ScanPolicy,
 } from "../api";
 import { scanPercent } from "../scanProgress";
 import Tuto from "../Tuto";
@@ -83,7 +84,8 @@ function OpportunityCard({ o }: { o: Opportunity }) {
       </header>
       <p className="small muted breakdown">
         Technique <strong>{o.score.toFixed(0)}</strong> · Fondamentaux <strong>{d.fundamental_score == null ? "—" : signed(fundBonus)}</strong> ·
-        Actualité <strong>{o.news.status === "ok" ? signed(newsBonus) : "—"}</strong>
+        Actualité <strong title={d.news_bonus_applied === false ? "Bonus coupé : le bilan de l'IA n'a pas montré d'utilité" : undefined}>
+          {o.news.status !== "ok" ? "—" : d.news_bonus_applied === false ? "coupé" : signed(newsBonus)}</strong>
       </p>
       <div className="kpis">
         <div><span className="muted small">Risque</span><Risk level={o.risk_level} label={o.risk_label} /></div>
@@ -177,6 +179,23 @@ function Validation({ bt, wf }: { bt: Backtest | null | undefined; wf: WalkForwa
   );
 }
 
+function PolicyLine({ p }: { p: ScanPolicy }) {
+  const skill = p.ranking_skill_pct?.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  return (
+    <p className="muted small">
+      Classement :{" "}
+      {p.ranking_by_probability
+        ? <>par probabilité de faire mieux que l'ETF CAC 40 en {p.ranking_horizon} séances (fiable hors échantillon, gain {skill} %), puis par note</>
+        : <>par note (la probabilité de battre l'ETF n'est pas fiable hors échantillon{skill != null && ` : gain ${skill} %`})</>}
+      {" · "}Bonus d'actualité :{" "}
+      {p.news_bonus
+        ? p.news_verdict === "utile" ? "appliqué (IA jugée utile)" : "appliqué en attendant le bilan de l'IA"
+        : `coupé (IA ${p.news_verdict})`}
+      {" · "}<Link to="/simulation">voir la fiabilité</Link>
+    </p>
+  );
+}
+
 export default function Dashboard() {
   const [data, setData] = useState<Latest | null>(null);
   const [error, setError] = useState("");
@@ -221,6 +240,7 @@ export default function Dashboard() {
             SBF 120 éligible PEA · les ETF ont <Link to="/etf">leur propre écran</Link>
             {result?.finished_at && ` · analyse mise à jour chaque jour de bourse, dernière le ${new Date(result.finished_at).toLocaleString("fr-FR")}`}
           </p>
+          {result?.market.policy && <PolicyLine p={result.market.policy} />}
         </div>
         <div className="actions">
           <Tuto topic="opportunite" />

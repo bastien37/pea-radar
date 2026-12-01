@@ -93,3 +93,23 @@ def evaluate(obs: list[dict], pending: int) -> dict:
     else:
         out["verdict"] = "sans effet démontré"
     return out
+
+
+def bonus_applies(verdict: str) -> bool:
+    """Le bonus d'actualité reste appliqué tant que rien ne montre qu'il est inutile ou trompeur."""
+    return verdict in ("insuffisant", "utile")
+
+
+def evaluate_recorded(db, histories: dict[str, pd.DataFrame]) -> dict:
+    """Bilan des avis enregistrés en base, `histories` devant contenir leurs titres et la référence."""
+    from sqlalchemy import select
+
+    from app.models import Opportunity
+    from app.universe import BENCHMARK_ETF, INDEX_TICKER
+
+    opps = db.scalars(select(Opportunity).order_by(Opportunity.id.desc()).limit(5000)).all()
+    opps = [o for o in opps if (o.news or {}).get("status") == "ok"]
+    bench = histories.get(BENCHMARK_ETF)
+    if bench is None or bench.empty:
+        bench = histories.get(INDEX_TICKER)
+    return evaluate(*observations(opps, histories, bench))
