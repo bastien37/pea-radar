@@ -5,7 +5,7 @@ from app.analysis.walkforward import WalkForwardParams, run_walkforward
 from app.db import SessionLocal
 from app.market.provider import get_provider
 from app.models import Backtest, utcnow
-from app.universe import BENCHMARK_ETF, INDEX_TICKER, load_universe
+from app.universe import BENCHMARK_ETF, BENCHMARK_LABEL, INDEX_TICKER, load_universe
 
 log = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ def run_backtest_job(backtest_id: int) -> None:
         histories = get_provider().history([*universe, INDEX_TICKER, BENCHMARK_ETF])
         stocks = {t: df for t, df in histories.items() if t in universe}
         if kind == "walkforward":
-            result = run_walkforward(stocks, histories.get(BENCHMARK_ETF), "ETF CAC 40",
+            result = run_walkforward(stocks, histories.get(BENCHMARK_ETF), BENCHMARK_LABEL,
                                      WalkForwardParams(**raw))
         else:
             result = run_backtest(stocks, {t: s.sector for t, s in universe.items()},

@@ -1,4 +1,4 @@
-"""Probabilité calibrée de battre l'ETF CAC 40 et bilan de l'IA des actualités."""
+"""Probabilité calibrée de battre l'ETF de référence et bilan de l'IA des actualités."""
 
 from types import SimpleNamespace
 

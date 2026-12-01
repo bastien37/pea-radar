@@ -1,7 +1,7 @@
 """L'avis de l'IA sur l'actualité apporte-t-il quelque chose ?
 
 Chaque avis enregistré par un scan (sentiment × confiance) est confronté à ce que le titre a fait
-face à l'ETF CAC 40 pendant les 20 séances suivantes. Les avis ne peuvent pas être rejoués sur le
+face à l'ETF de référence pendant les 20 séances suivantes. Les avis ne peuvent pas être rejoués sur le
 passé : ce bilan se construit au fil des scans.
 
 Le scan tourne chaque jour et un titre reste souvent plusieurs jours dans le top : des fenêtres de

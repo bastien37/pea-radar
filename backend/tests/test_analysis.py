@@ -67,9 +67,19 @@ def test_estimate_uses_history_then_falls_back():
     assert estimate(50, empty, empty, 0.02).basis == "volatilité"
 
 
-def test_universe_excludes_non_pea():
-    u = load_universe()
-    assert "AIR.PA" in u and "URW.PA" not in u and len(u) > 100
+def test_universe_files_cover_the_eurozone_and_exclude_non_pea(monkeypatch):
+    monkeypatch.delenv("PEA_UNIVERSE_LIMIT")
+    load_universe.cache_clear()
+    try:
+        u = load_universe()
+    finally:
+        load_universe.cache_clear()
+    assert "AIR.PA" in u and "SAP.DE" in u and "ENEL.MI" in u and "ASML.AS" in u and len(u) > 380
+    assert "URW.PA" not in u and "COFB.BR" not in u and "MRL.MC" not in u  # foncières exonérées d'IS
+    assert "SHELL.AS" not in u  # immatriculée hors zone euro
+    markets = {s.market for s in u.values()}
+    assert {"France", "Allemagne", "Italie", "Espagne", "Pays-Bas", "Belgique", "Finlande"} <= markets
+    assert len(set(u)) == len(u)
 
 
 def test_pipeline_and_news_adjustment():
@@ -121,9 +131,9 @@ def test_backtest_accounting():
     p = SyntheticProvider()
     u = dict(list(load_universe().items())[:30])
     r = run_backtest(p.history(list(u)), {t: s.sector for t, s in u.items()},
-                     p.history(["^FCHI"])["^FCHI"], None, BacktestParams(years=6, market_filter=False))
+                     p.history(["^STOXX50E"])["^STOXX50E"], None, BacktestParams(years=6, market_filter=False))
     assert r["trades"]["count"] > 20 and 0 <= r["trades"]["exposure_pct"] <= 100
-    assert set(r["metrics"]) == {"Stratégie", "Univers équipondéré", "CAC 40 (hors dividendes)"}
+    assert set(r["metrics"]) == {"Stratégie", "Univers équipondéré", "Euro Stoxx 50 (hors dividendes)"}
     assert all(row["Stratégie"] > 0 for row in r["curve"])
     # sans frais ni stop serré, aucune perte ne peut dépasser l'amplitude des cours
     free = run_backtest(p.history(list(u)), {t: s.sector for t, s in u.items()}, None, None,

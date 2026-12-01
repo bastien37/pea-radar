@@ -18,7 +18,7 @@ def _opp_out(o: Opportunity) -> dict:
         "id": o.id, "rank": o.rank, "ticker": o.ticker, "name": o.name, "price": o.price,
         "price_date": o.price_date, "score": o.score, "adjusted_score": o.adjusted_score,
         "risk_level": o.risk_level, "risk_label": o.details.get("risk_label"),
-        "sector": o.details.get("sector"),
+        "sector": o.details.get("sector"), "market": o.details.get("market"),
         "expected_gain_pct": o.expected_gain_pct, "gain_low_pct": o.gain_low_pct,
         "gain_high_pct": o.gain_high_pct, "win_rate": o.win_rate,
         "holding_days": o.holding_days, "stop_loss": o.stop_loss,
@@ -90,7 +90,7 @@ def track(user: User = Depends(get_current_user), db: Session = Depends(get_db))
 
 @router.get("/opportunities/news-evaluation")
 def news_evaluation(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """L'avis de l'IA sur l'actualité a-t-il prédit la performance face à l'ETF CAC 40 ?"""
+    """L'avis de l'IA sur l'actualité a-t-il prédit la performance face à l'ETF de référence ?"""
     tickers = db.scalars(select(Opportunity.ticker).distinct()).all()
     histories = get_provider().history(sorted({*tickers, BENCHMARK_ETF, INDEX_TICKER}))
     return news_eval.evaluate_recorded(db, histories)

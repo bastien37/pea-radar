@@ -1,18 +1,27 @@
-"""Univers d'investissement : SBF 120 filtré sur l'éligibilité PEA, et ETF de référence.
+"""Univers d'investissement : actions de la zone euro éligibles au PEA, et ETF de référence.
+
+sbf120.csv : SBF 120 (France). eurozone.csv : DAX, MDAX, AEX, AMX, BEL 20, FTSE MIB, IBEX 35,
+PSI, ATX, ISEQ 20 et OMX Helsinki 25, limités aux sociétés immatriculées dans la zone euro.
 
 Les fichiers de data/ sont modifiables : la composition de l'indice évolue, et
 l'éligibilité PEA (colonne `pea`) doit être vérifiée auprès de son courtier.
-Les foncières SIIC sont marquées non éligibles.
+Les foncières exonérées d'impôt sur les sociétés (SIIC, SIR belges, SOCIMI, FBI, REIT
+irlandaises) sont marquées non éligibles.
 """
 
 import csv
+import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 _DATA = Path(__file__).parent / "data"
-INDEX_TICKER = "^FCHI"  # CAC 40, pour le filtre de tendance du marché
-BENCHMARK_ETF = "CAC.PA"
+# Référence : la zone euro. Filtre de tendance sur l'Euro Stoxx 50 ; ETF Amundi Euro Stoxx 50 II
+# (capitalisant, éligible PEA, depuis 2001) pour mesurer si un titre fait mieux que le marché.
+INDEX_TICKER = "^STOXX50E"
+INDEX_LABEL = "Euro Stoxx 50"
+BENCHMARK_ETF = "MSE.PA"
+BENCHMARK_LABEL = "ETF Euro Stoxx 50"
 
 
 @dataclass(frozen=True)
@@ -22,6 +31,7 @@ class Stock:
     sector: str
     pea: bool = True
     is_etf: bool = False
+    market: str = "France"
 
 
 def _read(name: str) -> list[dict]:
@@ -32,8 +42,17 @@ def _read(name: str) -> list[dict]:
 @lru_cache
 def load_universe() -> dict[str, Stock]:
     """Actions notées par le scan."""
-    rows = [Stock(r["ticker"], r["name"], r["sector"], r["pea"] == "1") for r in _read("sbf120.csv")]
-    return {s.ticker: s for s in rows if s.pea}
+    # Tests uniquement : un échantillon des valeurs hors France garde la suite rapide.
+    limit = int(os.environ.get("PEA_UNIVERSE_LIMIT", "0"))
+    rows = []
+    for name in ("sbf120.csv", "eurozone.csv"):
+        part = [Stock(r["ticker"], r["name"], r["sector"], r["pea"] == "1",
+                      market=r.get("market") or "France") for r in _read(name)]
+        if limit and name == "eurozone.csv":
+            part = part[:: max(len(part) // limit, 1)][:limit]
+        rows += part
+    stocks = {s.ticker: s for s in rows if s.pea}
+    return stocks
 
 
 @lru_cache

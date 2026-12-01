@@ -1,6 +1,6 @@
 # PEA Radar
 
-Application web qui classe les actions du SBF 120 éligibles au PEA (indicateurs techniques,
+Application web qui classe ~390 actions de la zone euro éligibles au PEA (indicateurs techniques,
 fondamentaux, actualité analysée par un modèle gratuit d'OpenRouter), teste la stratégie sur le
 passé et la suit dans un portefeuille fictif.
 
@@ -69,7 +69,8 @@ backend/   FastAPI, SQLAlchemy, Alembic, environnement uv
   app/market/     provider.py (sources de cours, repli, stockage), fundamentals.py
   app/news/       flux RSS Google Actualités + analyse OpenRouter
   app/services/   scanner, simulation, alerts (alertes + suivi auto), backtester
-  app/data/       sbf120.csv (univers, secteurs, éligibilité), etfs.csv (ETF éligibles)
+  app/data/       sbf120.csv (France) et eurozone.csv (zone euro) : univers, secteurs, pays,
+                  éligibilité ; etfs.csv (ETF éligibles)
   migrations/     migrations Alembic
 ```
 
@@ -89,6 +90,22 @@ backend/   FastAPI, SQLAlchemy, Alembic, environnement uv
 | GET/POST | `/api/alerts/email`, `/api/alerts/email/test` | configuration d'envoi, e-mail de test |
 | GET/POST | `/api/alerts`, `/api/alerts/read` | alertes |
 
+## Univers et référence
+
+- **Univers** : SBF 120 (`sbf120.csv`) et, pour le reste de la zone euro (`eurozone.csv`), DAX, MDAX,
+  AEX, AMX, BEL 20, FTSE MIB, IBEX 35, PSI, ATX, ISEQ 20 et OMX Helsinki 25, limités aux sociétés
+  dont l'ISIN est d'un pays de la zone euro (Shell, Unilever, RELX, HAL… exclues). Les foncières
+  exonérées d'impôt sur les sociétés (SIIC, SIR belges, SOCIMI, FBI, REIT irlandaises) sont marquées
+  non éligibles. Tous les cours sont en euros. Compositions relevées fin 2026 (bibliothèque
+  `pytickersymbols`, Wikipédia, Euronext) : à vérifier auprès de son courtier.
+- **Référence** : ETF Amundi Euro Stoxx 50 II Acc (`MSE.PA`, capitalisant, éligible PEA, depuis
+  2001) ; indice `^STOXX50E` avant sa création et pour le filtre de marché. L'ETF CAC 40 reste
+  disponible dans l'écran ETF et la simulation.
+- **Actualités** : les titres de presse sont cherchés en français ; les sociétés étrangères en ont
+  souvent moins, et l'avis de l'IA y est plus souvent « pas d'actualité ».
+- Premier scan : ~390 titres sur 15 ans, plusieurs minutes de téléchargement, puis ~1 Go de mémoire
+  au plus pendant l'analyse.
+
 ## Méthode d'analyse
 
 **Indicateurs** (calculés en pandas) : moyennes mobiles 20/50/200, RSI 14, MACD 12/26/9,
@@ -105,7 +122,7 @@ dette / fonds propres et ROE donnent un score fondamental 0–100. Le score glob
 
 **Diversification** : le top 20 (`TOP_N`) est plafonné à 4 titres par secteur (`MAX_PER_SECTOR`).
 
-**Filtre de marché** : quand le CAC 40 est sous sa moyenne 200 séances, un bandeau le signale,
+**Filtre de marché** : quand l'Euro Stoxx 50 est sous sa moyenne 200 séances, un bandeau le signale,
 le risque de chaque titre monte d'un cran et le suivi automatique n'achète plus.
 
 **Dates de résultats** : une publication dans les 10 jours est signalée sur la carte, et le
@@ -137,7 +154,7 @@ retenu, avec l'effet de chaque facteur et le tableau annoncé / réalisé dans l
 Fondamentaux et actualité n'y entrent pas (ils ne se rejouent pas sur le passé).
 
 **Bilan de l'IA des actualités** (`analysis/news_eval.py`, `GET /api/opportunities/news-evaluation`) :
-chaque avis enregistré est confronté à l'écart entre le titre et l'ETF CAC 40 sur les 20 séances
+chaque avis enregistré est confronté à l'écart entre le titre et l'ETF de référence sur les 20 séances
 suivantes, à raison d'un avis par titre toutes les 4 semaines (fenêtres indépendantes). Verdict
 (utile, trompeur, sans effet démontré) par corrélation de rang, à partir de 60 avis dont 15
 positifs et 15 négatifs.
@@ -148,7 +165,7 @@ Actions) : le bonus d'actualité est coupé si le bilan de l'IA conclut « sans 
 l'ETF est fiable hors échantillon à 40 séances (gain de Brier positif), elle devient le premier
 critère de présélection et de classement du top, la note départageant. Sinon, classement par la note.
 
-**ETF** : huit ETF éligibles PEA (`etfs.csv`) ont leur propre écran, séparé des actions ; ils
+**ETF** : neuf ETF éligibles PEA (`etfs.csv`) ont leur propre écran, séparé des actions ; ils
 ne sont pas notés par le scan (voir « Écran ETF »).
 
 ## Écran ETF
@@ -176,7 +193,7 @@ ne sont pas notés par le scan (voir « Écran ETF »).
 `analysis/backtest.py` rejoue la stratégie sur 1 à 15 ans : à chaque revue, achat à l'ouverture
 suivante des titres les mieux notés (score minimal, plafond sectoriel, filtre de marché
 optionnel), à parts égales ; sortie au stop (N × ATR) ou à l'échéance ; frais sur chaque ordre.
-Le résultat est comparé à l'univers équipondéré et à l'ETF CAC 40 : rendement annualisé, perte
+Le résultat est comparé à l'univers équipondéré et à l'ETF de référence : rendement annualisé, perte
 maximale, volatilité, Sharpe, détail par année.
 
 Limites : biais du survivant (seules les sociétés aujourd'hui dans l'indice sont testées),
@@ -211,7 +228,7 @@ fondamentaux et actualités non rejoués, exécution sans décalage de cours.
   `postgres` de `docker-compose.yml`).
 - Les indices (tickers commençant par `^`) sont téléchargés sur tout leur historique.
 - Les titres que le scan n'a pas pu noter (ticker périmé, cotation arrêtée) sont listés sous
-  le top, pour corriger `sbf120.csv`. La mise à jour de la liste reste manuelle.
+  le top, pour corriger `sbf120.csv` ou `eurozone.csv`. La mise à jour des listes reste manuelle.
 - Nouvelle migration après modification de `models.py` :
   `uv run alembic revision --autogenerate -m "description"`.
 
@@ -232,6 +249,8 @@ fondamentaux et actualités non rejoués, exécution sans décalage de cours.
 - OpenAPI/Swagger désactivés en production.
 
 ## Résultat du backtest (novembre 2026, cours réels)
+
+Mesuré avant l'élargissement à la zone euro (SBF 120 seul, référence ETF CAC 40) — à refaire.
 
 Premier backtest sur 10 ans (2016-2026, 111 titres, réglages par défaut : 5 lignes,
 40 séances de détention, stop 2 × ATR, revue toutes les 5 séances, frais 0,5 %) :
@@ -269,7 +288,7 @@ l'année suivante ; on avance d'un an et on recommence. Seules les années de te
 précédentes.
 
 Règle de verdict, fixée à l'avance : une stratégie n'est retenue que si son rendement annualisé
-dépasse à la fois celui de l'ETF CAC 40 et celui de l'univers équipondéré, et qu'elle bat l'ETF
+dépasse à la fois celui de l'ETF de référence et celui de l'univers équipondéré, et qu'elle bat l'ETF
 au moins 60 % des années de test. L'univers équipondéré profite du même biais du survivant que
 les stratégies, d'où l'obligation de le battre lui aussi.
 
@@ -280,7 +299,7 @@ le classement ne bat pas ses références, les cartes ne sont pas des recommanda
 
 - Les cours et fondamentaux viennent de Yahoo Finance (non officiel) ; la couverture des
   fondamentaux et des dates de résultats est inégale sur les valeurs françaises.
-- La composition du SBF 120, les secteurs, l'éligibilité PEA et la liste d'ETF (`app/data/`)
+- Les compositions d'indices (relevées fin 2026), les secteurs, l'éligibilité PEA et la liste d'ETF (`app/data/`)
   sont à vérifier et à tenir à jour.
 - L'estimation de gain est mesurée sur le même historique que celui qui sert au classement :
   elle est optimiste par construction. Le backtest et la simulation servent à la confronter à la réalité.

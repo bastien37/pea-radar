@@ -73,6 +73,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
           <h3><Link to={`/titre/${o.ticker}`}>{o.name}</Link></h3>
           <span className="muted small">{o.ticker} · {eur(o.price)} au {o.price_date}</span>
           <div className="tags">
+            {o.market && o.market !== "France" && <span className="tag">{o.market}</span>}
             {o.sector && <span className="tag">{o.sector}</span>}
             {d.earnings_warning && <span className="tag neg">Résultats dans {d.earnings_in_days} j</span>}
             {d.market_unfavorable && <span className="tag neg">Marché baissier</span>}
@@ -107,7 +108,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
       </div>
       {d.beat_index && (
         <p className="small beat" title="Probabilité calibrée sur l'historique du score technique (voir Simulation › Fiabilité des prédictions)">
-          Faire mieux que l'ETF CAC 40 en {d.beat_index.horizon} séances :{" "}
+          Faire mieux que l'ETF Euro Stoxx 50 en {d.beat_index.horizon} séances :{" "}
           <strong className={d.beat_index.probability_pct > d.beat_index.base_rate_pct ? "pos" : "neg"}>
             {d.beat_index.probability_pct.toLocaleString("fr-FR")} %</strong>
           <span className="muted"> (en moyenne {d.beat_index.base_rate_pct.toLocaleString("fr-FR")} %
@@ -185,7 +186,7 @@ function PolicyLine({ p }: { p: ScanPolicy }) {
     <p className="muted small">
       Classement :{" "}
       {p.ranking_by_probability
-        ? <>par probabilité de faire mieux que l'ETF CAC 40 en {p.ranking_horizon} séances (fiable hors échantillon, gain {skill} %), puis par note</>
+        ? <>par probabilité de faire mieux que l'ETF Euro Stoxx 50 en {p.ranking_horizon} séances (fiable hors échantillon, gain {skill} %), puis par note</>
         : <>par note (la probabilité de battre l'ETF n'est pas fiable hors échantillon{skill != null && ` : gain ${skill} %`})</>}
       {" · "}Bonus d'actualité :{" "}
       {p.news_bonus
@@ -237,7 +238,7 @@ export default function Dashboard() {
         <div>
           <h1>Actions</h1>
           <p className="muted">
-            SBF 120 éligible PEA · les ETF ont <Link to="/etf">leur propre écran</Link>
+            Actions de la zone euro éligibles au PEA (SBF 120, DAX, MDAX, AEX, AMX, BEL 20, FTSE MIB, IBEX 35, PSI, ATX, ISEQ 20, OMX Helsinki 25) · les ETF ont <Link to="/etf">leur propre écran</Link>
             {result?.finished_at && ` · analyse mise à jour chaque jour de bourse, dernière le ${new Date(result.finished_at).toLocaleString("fr-FR")}`}
           </p>
           {result?.market.policy && <PolicyLine p={result.market.policy} />}
@@ -286,7 +287,7 @@ export default function Dashboard() {
             <p className="card warn small">
               <strong>{result.market.issues.length} titre{result.market.issues.length > 1 ? "s" : ""} non noté
                 {result.market.issues.length > 1 ? "s" : ""}</strong>, à vérifier dans{" "}
-              <code>backend/app/data/sbf120.csv</code> (ticker périmé, changement de nom ou retrait de la cote) :{" "}
+              <code>backend/app/data/sbf120.csv</code> ou <code>eurozone.csv</code> (ticker périmé, changement de nom ou retrait de la cote) :{" "}
               {result.market.issues.map((i) => `${i.name} (${i.ticker}) — ${i.reason}`).join(" ; ")}.
             </p>
           )}
@@ -294,7 +295,7 @@ export default function Dashboard() {
           <div className="card scroll">
             <table>
               <thead>
-                <tr><th>#</th><th>Titre</th><th>Secteur</th><th>Cours</th><th>Score</th><th>Risque</th>
+                <tr><th>#</th><th>Titre</th><th>Pays</th><th>Secteur</th><th>Cours</th><th>Score</th><th>Risque</th>
                   <th>RSI</th><th>Stoch. %K</th><th>Perf. 3 mois</th><th>Volatilité</th></tr>
               </thead>
               <tbody>
@@ -302,6 +303,7 @@ export default function Dashboard() {
                   <tr key={r.ticker}>
                     <td>{r.rank}</td>
                     <td><Link to={`/titre/${r.ticker}`}>{r.name}</Link> <span className="muted small">{r.ticker}</span></td>
+                    <td className="muted small">{r.market ?? "France"}</td>
                     <td className="muted small">{r.sector}</td>
                     <td>{eur(r.price)}</td>
                     <td><strong>{r.score.toFixed(1)}</strong></td>

@@ -8,6 +8,7 @@ os.environ.update(
     SECRET_KEY="x" * 48,
     OPENROUTER_API_KEY="",
     ADMIN_EMAIL="admin@example.com",
+    PEA_UNIVERSE_LIMIT="20",  # 20 valeurs hors France : suite rapide
 )
 
 from app.config import Settings  # noqa: E402

@@ -53,7 +53,7 @@ export interface Opportunity {
   id: number; rank: number; ticker: string; name: string; price: number; price_date: string;
   score: number; adjusted_score: number; risk_level: number; risk_label: string;
   expected_gain_pct: number; gain_low_pct: number; gain_high_pct: number; win_rate: number;
-  holding_days: number; stop_loss: number; news: News; sector: string | null;
+  holding_days: number; stop_loss: number; news: News; sector: string | null; market?: string | null;
   details: {
     indicators: Record<string, number | null>;
     subscores: Record<string, number>;
@@ -70,7 +70,7 @@ export interface Opportunity {
   };
 }
 
-/** Probabilité calibrée que le titre fasse mieux que l'ETF CAC 40 sur l'horizon. */
+/** Probabilité calibrée que le titre fasse mieux que l'ETF Euro Stoxx 50 sur l'horizon. */
 export interface BeatIndex { probability_pct: number; base_rate_pct: number; horizon: number; skill_pct: number | null; model?: string }
 
 /** Règles appliquées par le scan, décidées par les mesures de fiabilité. */
@@ -95,7 +95,7 @@ export interface NewsEvaluation {
 }
 
 export interface RankRow {
-  rank: number; ticker: string; name: string; sector: string; price: number; score: number; risk_level: number;
+  rank: number; ticker: string; name: string; sector: string; market?: string; price: number; score: number; risk_level: number;
   rsi: number; stoch_k: number; perf_3m_pct: number; volatility_pct: number;
 }
 

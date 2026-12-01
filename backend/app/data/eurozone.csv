@@ -1,0 +1,289 @@
+ticker,name,sector,pea,market
+ADS.DE,Adidas,Consommation,1,Allemagne
+AIXA.DE,Aixtron,Technologie,1,Allemagne
+ALV.DE,Allianz,Assurance,1,Allemagne
+AT1.DE,Aroundtown SA,Immobilier,1,Allemagne
+NDA.DE,Aurubis,Industrie,1,Allemagne
+BAS.DE,BASF,Industrie,1,Allemagne
+BAYN.DE,Bayer,Santé,1,Allemagne
+BC8.DE,Bechtle AG,Technologie,1,Allemagne
+BFSA.DE,Befesa,Industrie,1,Allemagne
+BEI.DE,Beiersdorf,Consommation,1,Allemagne
+GBF.DE,Bilfinger SE,Construction & Infrastructures,1,Allemagne
+BMW.DE,BMW,Automobile,1,Allemagne
+BNR.DE,Brenntag,Industrie,1,Allemagne
+AFX.DE,Carl Zeiss Meditec,Santé,1,Allemagne
+CBK.DE,Commerzbank,Banque,1,Allemagne
+CON.DE,Continental AG,Automobile,1,Allemagne
+EVD.DE,CTS Eventim,Télécoms & Médias,1,Allemagne
+DTG.DE,Daimler Truck,Automobile,1,Allemagne
+DHER.DE,Delivery Hero,Technologie,1,Allemagne
+DBK.DE,Deutsche Bank,Banque,1,Allemagne
+DB1.DE,Deutsche Börse,Finance,1,Allemagne
+DTE.DE,Deutsche Telekom,Télécoms & Médias,1,Allemagne
+DHL.DE,DHL Group,Services,1,Allemagne
+EOAN.DE,E.ON,Services publics,1,Allemagne
+EVK.DE,Evonik Industries,Industrie,1,Allemagne
+EVT.DE,Evotec,Santé,1,Allemagne
+FRA.DE,Fraport,Construction & Infrastructures,1,Allemagne
+FNTN.DE,Freenet AG,Télécoms & Médias,1,Allemagne
+FME.DE,Fresenius Medical Care,Santé,1,Allemagne
+FRE.DE,Fresenius SE,Santé,1,Allemagne
+FPE3.DE,Fuchs Petrolub,Industrie,1,Allemagne
+G1A.DE,GEA Group,Industrie,1,Allemagne
+GXI.DE,Gerresheimer,Santé,1,Allemagne
+HNR1.DE,Hannover Re,Assurance,1,Allemagne
+HEI.DE,Heidelberg Materials,Construction & Infrastructures,1,Allemagne
+HLE.DE,Hella,Automobile,1,Allemagne
+HFG.DE,HelloFresh,Consommation,1,Allemagne
+HEN3.DE,Henkel,Consommation,1,Allemagne
+HAG.DE,Hensoldt,Aéronautique & Défense,1,Allemagne
+HOT.DE,Hochtief,Construction & Infrastructures,1,Allemagne
+BOSS.DE,Hugo Boss,Luxe,1,Allemagne
+IFX.DE,Infineon Technologies,Technologie,1,Allemagne
+JEN.DE,Jenoptik,Technologie,1,Allemagne
+JUN3.DE,Jungheinrich,Industrie,1,Allemagne
+SDF.DE,K+S,Industrie,1,Allemagne
+KGX.DE,KION Group,Industrie,1,Allemagne
+KBX.DE,Knorr-Bremse,Automobile,1,Allemagne
+KRN.DE,Krones,Industrie,1,Allemagne
+LXS.DE,Lanxess AG,Industrie,1,Allemagne
+LEG.DE,LEG Immobilien,Immobilier,1,Allemagne
+LHA.DE,Lufthansa,Services,1,Allemagne
+MBG.DE,Mercedes-Benz Group,Automobile,1,Allemagne
+MRK.DE,Merck KGaA,Santé,1,Allemagne
+MTX.DE,MTU Aero Engines,Aéronautique & Défense,1,Allemagne
+MUV2.DE,Munich Re,Assurance,1,Allemagne
+NEM.DE,Nemetschek,Technologie,1,Allemagne
+NDX1.DE,Nordex SE,Industrie,1,Allemagne
+PAH3.DE,Porsche SE,Automobile,1,Allemagne
+PUM.DE,Puma,Consommation,1,Allemagne
+QIA.DE,Qiagen,Santé,1,Allemagne
+RAA.DE,Rational AG,Industrie,1,Allemagne
+RDC.DE,Redcare Pharmacy,Consommation,1,Allemagne
+RHM.DE,Rheinmetall,Aéronautique & Défense,1,Allemagne
+RRTL.DE,RTL Group,Télécoms & Médias,1,Allemagne
+RWE.DE,RWE,Services publics,1,Allemagne
+SAP.DE,SAP,Technologie,1,Allemagne
+G24.DE,Scout24,Technologie,1,Allemagne
+SIE.DE,Siemens,Industrie,1,Allemagne
+ENR.DE,Siemens Energy,Industrie,1,Allemagne
+SHL.DE,Siemens Healthineers,Santé,1,Allemagne
+WAF.DE,Siltronic,Technologie,1,Allemagne
+STM.DE,Stabilus,Automobile,1,Allemagne
+SAX.DE,Ströer,Télécoms & Médias,1,Allemagne
+SY1.DE,Symrise,Industrie,1,Allemagne
+TEG.DE,TAG Tegernsee Immobilien und Beteiligung,Immobilier,1,Allemagne
+TLX.DE,Talanx AG,Assurance,1,Allemagne
+TMV.DE,TeamViewer AG,Technologie,1,Allemagne
+TKA.DE,ThyssenKrupp,Industrie,1,Allemagne
+8TRA.DE,Traton,Automobile,1,Allemagne
+TUI1.DE,TUI Group,Services,1,Allemagne
+UTDI.DE,United Internet,Télécoms & Médias,1,Allemagne
+VOW3.DE,Volkswagen (préf.),Automobile,1,Allemagne
+VNA.DE,Vonovia,Immobilier,1,Allemagne
+WCH.DE,Wacker Chemie AG,Industrie,1,Allemagne
+ZAL.DE,Zalando,Consommation,1,Allemagne
+ANDR.VI,Andritz,Industrie,1,Autriche
+ATS.VI,AT&S,Technologie,1,Autriche
+BG.VI,BAWAG,Banque,1,Autriche
+CAI.VI,CA Immo,Immobilier,1,Autriche
+DOC.VI,Do & Co,Services,1,Autriche
+EBS.VI,Erste Group,Banque,1,Autriche
+EVN.VI,EVN,Services publics,1,Autriche
+IIA.VI,Immofinanz,Immobilier,1,Autriche
+LNZ.VI,Lenzing,Industrie,1,Autriche
+OMV.VI,OMV,Énergie,1,Autriche
+POS.VI,Porr,Construction & Infrastructures,1,Autriche
+RBI.VI,Raiffeisen Bank International,Banque,1,Autriche
+SBO.VI,Schoeller-Bleckmann,Énergie,1,Autriche
+STR.VI,Strabag,Construction & Infrastructures,1,Autriche
+UQA.VI,Uniqa,Assurance,1,Autriche
+VER.VI,Verbund,Services publics,1,Autriche
+VIG.VI,Vienna Insurance Group,Assurance,1,Autriche
+VOE.VI,voestalpine,Industrie,1,Autriche
+WIE.VI,Wienerberger,Construction & Infrastructures,1,Autriche
+POST.VI,Österreichische Post,Services,1,Autriche
+ABI.BR,AB InBev,Consommation,1,Belgique
+ACKB.BR,Ackermans & van Haaren,Finance,1,Belgique
+AED.BR,Aedifica,Immobilier,0,Belgique
+AGS.BR,Ageas,Assurance,1,Belgique
+ARGX.BR,arGEN-X,Santé,1,Belgique
+AZE.BR,Azelis Group,Industrie,1,Belgique
+COFB.BR,Cofinimmo,Immobilier,0,Belgique
+DIE.BR,D'Ieteren,Automobile,1,Belgique
+ELI.BR,Elia Group,Services publics,1,Belgique
+FAGR.BR,Fagron,Santé,1,Belgique
+GBLB.BR,Groupe Bruxelles Lambert,Finance,1,Belgique
+KBC.BR,KBC Group,Banque,1,Belgique
+LOTB.BR,Lotus Bakeries,Consommation,1,Belgique
+MELE.BR,Melexis,Technologie,1,Belgique
+MONT.BR,Montea,Immobilier,0,Belgique
+SOF.BR,Sofina,Finance,1,Belgique
+SOLB.BR,Solvay S.A.,Industrie,1,Belgique
+SYENS.BR,Syensqo,Industrie,1,Belgique
+UCB.BR,UCB,Santé,1,Belgique
+UMI.BR,Umicore,Industrie,1,Belgique
+WDP.BR,WDP,Immobilier,0,Belgique
+ANA.MC,Acciona,Construction & Infrastructures,1,Espagne
+ANE.MC,Acciona Energía,Services publics,1,Espagne
+ACX.MC,Acerinox,Industrie,1,Espagne
+ACS.MC,ACS Group,Construction & Infrastructures,1,Espagne
+AENA.MC,Aena,Construction & Infrastructures,1,Espagne
+AMS.MC,Amadeus IT Group,Technologie,1,Espagne
+BBVA.MC,Banco Bilbao Vizcaya Argentaria,Banque,1,Espagne
+SAB.MC,Banco Sabadell,Banque,1,Espagne
+SAN.MC,Banco Santander,Banque,1,Espagne
+BKT.MC,Bankinter,Banque,1,Espagne
+CABK.MC,CaixaBank,Banque,1,Espagne
+CLNX.MC,Cellnex Telecom,Télécoms & Médias,1,Espagne
+ENG.MC,Enagás,Services publics,1,Espagne
+ELE.MC,Endesa,Services publics,1,Espagne
+FER.MC,Ferrovial,Construction & Infrastructures,1,Espagne
+FDR.MC,Fluidra,Industrie,1,Espagne
+GRF.MC,Grifols,Santé,1,Espagne
+IBE.MC,Iberdrola,Services publics,1,Espagne
+ITX.MC,Inditex,Consommation,1,Espagne
+IDR.MC,Indra Sistemas,Technologie,1,Espagne
+COL.MC,Inmobiliaria Colonial,Immobilier,0,Espagne
+IAG.MC,International Airlines Group,Services,1,Espagne
+ROVI.MC,Laboratorios Rovi,Santé,1,Espagne
+LOG.MC,Logista,Services,1,Espagne
+MAP.MC,Mapfre,Assurance,1,Espagne
+MRL.MC,Merlin Properties,Immobilier,0,Espagne
+NTGY.MC,Naturgy,Services publics,1,Espagne
+PUIG.MC,Puig,Luxe,1,Espagne
+RED.MC,Redeia Corporación,Services publics,1,Espagne
+REP.MC,Repsol,Énergie,1,Espagne
+SCYR.MC,Sacyr,Construction & Infrastructures,1,Espagne
+SLR.MC,Solaria,Services publics,1,Espagne
+TEF.MC,Telefónica,Télécoms & Médias,1,Espagne
+UNI.MC,Unicaja,Banque,1,Espagne
+ELISA.HE,Elisa,Télécoms & Médias,1,Finlande
+FORTUM.HE,Fortum,Services publics,1,Finlande
+HIAB.HE,Hiab,Industrie,1,Finlande
+HUH1V.HE,Huhtamäki,Industrie,1,Finlande
+KALMAR.HE,Kalmar,Industrie,1,Finlande
+KEMIRA.HE,Kemira,Industrie,1,Finlande
+KESKOB.HE,Kesko,Consommation,1,Finlande
+KOJAMO.HE,Kojamo,Immobilier,1,Finlande
+KNEBV.HE,Kone,Industrie,1,Finlande
+KCR.HE,Konecranes,Industrie,1,Finlande
+MANTA.HE,Mandatum,Assurance,1,Finlande
+METSO.HE,Metso,Industrie,1,Finlande
+NESTE.HE,Neste,Énergie,1,Finlande
+NOKIA.HE,Nokia,Technologie,1,Finlande
+TYRES.HE,Nokian Tyres,Automobile,1,Finlande
+NDA-FI.HE,Nordea,Banque,1,Finlande
+ORNBV.HE,Orion,Santé,1,Finlande
+OUT1V.HE,Outokumpu,Industrie,1,Finlande
+SAMPO.HE,Sampo Group,Assurance,1,Finlande
+STERV.HE,Stora Enso,Industrie,1,Finlande
+QTCOM.HE,The Qt Company,Technologie,1,Finlande
+TIETO.HE,TietoEVRY,Technologie,1,Finlande
+UPM.HE,UPM,Industrie,1,Finlande
+VALMT.HE,Valmet,Industrie,1,Finlande
+WRT1V.HE,Wärtsilä,Industrie,1,Finlande
+A5G.IR,AIB Group,Banque,1,Irlande
+BIRG.IR,Bank of Ireland,Banque,1,Irlande
+C5H.IR,Cairn Homes,Construction & Infrastructures,1,Irlande
+EG7.IR,FBD Holdings,Assurance,1,Irlande
+GL9.IR,Glanbia,Consommation,1,Irlande
+GVR.IR,Glenveagh Properties,Construction & Infrastructures,1,Irlande
+IRES.IR,Irish Residential Properties,Immobilier,0,Irlande
+KRZ.IR,Kerry Group,Consommation,1,Irlande
+KRX.IR,Kingspan,Construction & Infrastructures,1,Irlande
+OIZ.IR,Origin Enterprises,Consommation,1,Irlande
+PTSB.IR,Permanent TSB,Banque,1,Irlande
+RYA.IR,Ryanair,Services,1,Irlande
+UPR.IR,Uniphar,Santé,1,Irlande
+A2A.MI,A2A,Services publics,1,Italie
+AMP.MI,Amplifon,Santé,1,Italie
+AVIO.MI,Avio,Aéronautique & Défense,1,Italie
+AZM.MI,Azimut,Finance,1,Italie
+BMED.MI,Banca Mediolanum,Finance,1,Italie
+BMPS.MI,Banca Monte dei Paschi di Siena,Banque,1,Italie
+BAMI.MI,Banco BPM,Banque,1,Italie
+BPE.MI,BPER Banca,Banque,1,Italie
+BC.MI,Brunello Cucinelli,Luxe,1,Italie
+BZU.MI,Buzzi,Construction & Infrastructures,1,Italie
+CPR.MI,Campari,Consommation,1,Italie
+ENEL.MI,Enel,Services publics,1,Italie
+ENI.MI,Eni,Énergie,1,Italie
+RACE.MI,Ferrari,Automobile,1,Italie
+FCT.MI,Fincantieri,Aéronautique & Défense,1,Italie
+FBK.MI,FinecoBank,Banque,1,Italie
+G.MI,Generali,Assurance,1,Italie
+HER.MI,Hera,Services publics,1,Italie
+ISP.MI,Intesa Sanpaolo,Banque,1,Italie
+INW.MI,INWIT,Télécoms & Médias,1,Italie
+IG.MI,Italgas,Services publics,1,Italie
+IVG.MI,Iveco,Automobile,1,Italie
+LDO.MI,Leonardo,Aéronautique & Défense,1,Italie
+LTMC.MI,Lottomatica Group,Consommation,1,Italie
+MB.MI,Mediobanca,Banque,1,Italie
+MONC.MI,Moncler,Luxe,1,Italie
+NEXI.MI,Nexi,Technologie,1,Italie
+PST.MI,Poste Italiane,Finance,1,Italie
+PRY.MI,Prysmian,Industrie,1,Italie
+REC.MI,Recordati,Santé,1,Italie
+SPM.MI,Saipem,Énergie,1,Italie
+SRG.MI,Snam,Services publics,1,Italie
+TPRO.MI,Technoprobe,Technologie,1,Italie
+TIT.MI,Telecom Italia,Télécoms & Médias,1,Italie
+TEN.MI,Tenaris,Énergie,1,Italie
+TRN.MI,Terna,Services publics,1,Italie
+UCG.MI,UniCredit,Banque,1,Italie
+UNI.MI,Unipol,Assurance,1,Italie
+ABN.AS,ABN AMRO,Banque,1,Pays-Bas
+ADYEN.AS,Adyen,Technologie,1,Pays-Bas
+AD.AS,Ahold Delhaize,Consommation,1,Pays-Bas
+AKZA.AS,AkzoNobel,Industrie,1,Pays-Bas
+ALLFG.AS,Allfunds Group,Finance,1,Pays-Bas
+AMG.AS,AMG Critical Materials,Industrie,1,Pays-Bas
+APAM.AS,Aperam,Industrie,1,Pays-Bas
+ARCAD.AS,Arcadis,Construction & Infrastructures,1,Pays-Bas
+ASM.AS,ASM International,Technologie,1,Pays-Bas
+ASML.AS,ASML Holding,Technologie,1,Pays-Bas
+ASRNL.AS,ASR Nederland,Assurance,1,Pays-Bas
+BAMNB.AS,BAM Groep,Construction & Infrastructures,1,Pays-Bas
+BFIT.AS,Basic-Fit,Services,1,Pays-Bas
+BESI.AS,Besi,Technologie,1,Pays-Bas
+CRBN.AS,Corbion,Industrie,1,Pays-Bas
+CTPNV.AS,CTP,Immobilier,1,Pays-Bas
+ECMPA.AS,Eurocommercial Properties,Immobilier,0,Pays-Bas
+EXO.AS,Exor,Finance,1,Pays-Bas
+FLOW.AS,Flow Traders,Finance,1,Pays-Bas
+FUR.AS,Fugro,Construction & Infrastructures,1,Pays-Bas
+HAVAS.AS,Havas,Télécoms & Médias,1,Pays-Bas
+HEIJM.AS,Heijmans,Construction & Infrastructures,1,Pays-Bas
+HEIA.AS,Heineken,Consommation,1,Pays-Bas
+IMCD.AS,IMCD,Industrie,1,Pays-Bas
+INGA.AS,ING Group,Banque,1,Pays-Bas
+KPN.AS,KPN,Télécoms & Médias,1,Pays-Bas
+NN.AS,NN Group,Assurance,1,Pays-Bas
+PHARM.AS,Pharming Group,Santé,1,Pays-Bas
+PHIA.AS,Philips,Santé,1,Pays-Bas
+PRX.AS,Prosus,Technologie,1,Pays-Bas
+RAND.AS,Randstad,Services,1,Pays-Bas
+LIGHT.AS,Signify,Industrie,1,Pays-Bas
+THEON.AS,Theon International,Aéronautique & Défense,1,Pays-Bas
+TWEKA.AS,TKH Group,Industrie,1,Pays-Bas
+UMG.AS,Universal Music Group,Télécoms & Médias,1,Pays-Bas
+VLK.AS,Van Lanschot Kempen,Banque,1,Pays-Bas
+VPK.AS,Vopak,Énergie,1,Pays-Bas
+WKL.AS,Wolters Kluwer,Télécoms & Médias,1,Pays-Bas
+ALTR.LS,Altri,Industrie,1,Portugal
+BCP.LS,Banco Comercial Português,Banque,1,Portugal
+COR.LS,Corticeira Amorim,Industrie,1,Portugal
+CTT.LS,CTT Correios,Services,1,Portugal
+EDP.LS,EDP,Services publics,1,Portugal
+EDPR.LS,EDP Renováveis,Services publics,1,Portugal
+GALP.LS,Galp Energia,Énergie,1,Portugal
+JMT.LS,Jerónimo Martins,Consommation,1,Portugal
+EGL.LS,Mota-Engil,Construction & Infrastructures,1,Portugal
+NOS.LS,NOS,Télécoms & Médias,1,Portugal
+RENE.LS,REN,Services publics,1,Portugal
+SEM.LS,Semapa,Industrie,1,Portugal
+SON.LS,Sonae,Consommation,1,Portugal
+NVG.LS,The Navigator Company,Industrie,1,Portugal

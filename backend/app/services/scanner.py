@@ -31,7 +31,7 @@ from app.market.provider import get_provider
 from app.models import Opportunity, Scan, utcnow
 from app.news.fetch import fetch_headlines
 from app.news.llm import analyse_news
-from app.universe import BENCHMARK_ETF, INDEX_TICKER, load_etfs, load_universe
+from app.universe import BENCHMARK_ETF, INDEX_LABEL, INDEX_TICKER, load_etfs, load_universe
 
 log = logging.getLogger(__name__)
 MIN_HISTORY = 260
@@ -67,6 +67,7 @@ def analyse_universe(histories: dict[str, pd.DataFrame]) -> tuple[list[dict], di
         ctx[ticker] = {"last": last, "sub": sub, "study": study}
         ranking.append({
             "ticker": ticker, "name": universe[ticker].name, "sector": universe[ticker].sector,
+            "market": universe[ticker].market,
             "price": _r(last["Close"]), "score": _r(scores.iloc[-1], 1),
             "risk_level": risk_level(last["volatility"], last["drawdown_1y"]),
             "rsi": _r(last["rsi"], 1), "stoch_k": _r(last["stoch_k"], 1),
@@ -85,11 +86,11 @@ def analyse_universe(histories: dict[str, pd.DataFrame]) -> tuple[list[dict], di
 
 
 def market_regime(index: pd.DataFrame | None) -> dict | None:
-    """Tendance de fond du CAC 40 : au-dessus ou en dessous de sa moyenne 200 séances."""
+    """Tendance de fond de l'Euro Stoxx 50 : au-dessus ou en dessous de sa moyenne 200 séances."""
     if index is None or len(index) < 200:
         return None
     close, avg = float(index["Close"].iloc[-1]), float(sma(index["Close"], 200).iloc[-1])
-    return {"index": "CAC 40", "close": _r(close), "sma200": _r(avg), "favorable": close > avg,
+    return {"index": INDEX_LABEL, "close": _r(close), "sma200": _r(avg), "favorable": close > avg,
             "distance_pct": _r((close / avg - 1) * 100, 1),
             "date": index.index[-1].strftime("%Y-%m-%d")}
 
@@ -181,7 +182,7 @@ def build_opportunity(row: dict, ctx: dict, pooled: pd.DataFrame, cal: Calibrati
         "holding_days": est.holding_days,
         "stop_loss": _r(last["Close"] - 2 * last["atr"]),
         "details": {
-            "sector": row.get("sector"),
+            "sector": row.get("sector"), "market": row.get("market"),
             "indicators": {k: _r(last[k], 4) for k in INDICATOR_KEYS},
             "subscores": {k: _r(sub[k] * 100, 1) for k in WEIGHTS},
             "weights": WEIGHTS,
@@ -224,7 +225,7 @@ def apply_context(opp: dict, news: dict, market: dict | None = None, news_bonus:
 
 def universe_issues(histories: dict[str, pd.DataFrame], ranking: list[dict]) -> list[dict]:
     """Titres de l'univers que le scan n'a pas pu noter, avec la raison : sert à repérer les
-    tickers périmés (changement de nom, retrait de la cote) à corriger dans sbf120.csv."""
+    tickers périmés (changement de nom, retrait de la cote) à corriger dans sbf120.csv ou eurozone.csv."""
     ranked = {r["ticker"] for r in ranking}
     newest = max((df.index[-1] for df in histories.values() if len(df)), default=None)
     issues = []

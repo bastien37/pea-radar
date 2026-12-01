@@ -20,7 +20,7 @@ function Calibration({ reports }: { reports: Record<string, CalibrationReport> }
   return (
     <div className={`card ${useful ? "ok" : "warn"}`}>
       <header className="row">
-        <h3>Fiabilité de la probabilité « faire mieux que l'ETF CAC 40 »</h3>
+        <h3>Fiabilité de la probabilité « faire mieux que l'ETF Euro Stoxx 50 »</h3>
         <label className="small">Horizon{" "}
           <select value={h} onChange={(e) => setH(e.target.value)}>
             {horizons.map((x) => <option key={x} value={x}>{x} séances</option>)}
@@ -83,7 +83,7 @@ function News({ ev }: { ev: NewsEvaluation }) {
     <div className={`card ${cls}`}>
       <h3>L'avis de l'IA sur l'actualité est-il utile ?</h3>
       <p className="small">
-        Chaque avis est confronté à ce que le titre a fait face à l'ETF CAC 40 pendant les {ev.horizon} séances
+        Chaque avis est confronté à ce que le titre a fait face à l'ETF Euro Stoxx 50 pendant les {ev.horizon} séances
         suivantes (un avis par titre toutes les 4 semaines). {ev.samples} avis arrivés à terme, {ev.pending} en attente.
       </p>
       <p className="small"><strong>{text}</strong></p>

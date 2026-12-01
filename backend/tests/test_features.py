@@ -82,7 +82,7 @@ def test_etfs_tradable_but_not_ranked(auth_client):
     daily_scan()
     result = auth_client.get("/api/scans/latest").json()["result"]
     assert all(r["ticker"] != "CW8.PA" for r in result["ranking"])
-    assert {e["ticker"] for e in result["market"]["etfs"]} >= {"CW8.PA", "CAC.PA"}
+    assert {e["ticker"] for e in result["market"]["etfs"]} >= {"CW8.PA", "CAC.PA", "MSE.PA"}
     assert result["market"]["regime"]["favorable"] in (True, False)
 
 
@@ -222,7 +222,7 @@ def test_backtest_api(auth_client):
     assert bt["status"] == "done", bt["error"]
     res = bt["result"]
     assert res["params"]["positions"] == 4 and res["params"]["fee_rate"] == 0.005
-    assert "ETF CAC 40 (dividendes réinvestis)" in res["metrics"] and res["trades"]["count"] > 0
+    assert "ETF Euro Stoxx 50 (dividendes réinvestis)" in res["metrics"] and res["trades"]["count"] > 0
     assert len(res["curve"]) > 100 and len(res["yearly"]) >= 5
     assert get_provider().last_price("AIR.PA") is not None
 
@@ -277,7 +277,7 @@ def test_walkforward_api_is_separate_from_backtests(auth_client):
     wf = auth_client.get("/api/backtests/walkforward/latest").json()
     assert wf["status"] == "done", wf["error"]
     names = [s["name"] for s in wf["result"]["strategies"]]
-    assert names[-2:] == ["Univers équipondéré", "ETF CAC 40"] and "Score PEA Radar" in names
+    assert names[-2:] == ["Univers équipondéré", "ETF Euro Stoxx 50"] and "Score PEA Radar" in names
     assert wf["result"]["params"]["fee_rate"] == 0.005
     assert auth_client.get("/api/backtests/latest").json() is None  # pas mélangé aux backtests
 
@@ -321,7 +321,7 @@ def test_plan_reports_worst_point_and_shortened_history():
 def test_etf_api(auth_client):
     rows = auth_client.get("/api/etfs").json()
     etfs, indices = [r for r in rows if r["kind"] == "etf"], [r for r in rows if r["kind"] == "indice"]
-    assert len(etfs) == 8 and len(indices) == 4 and all(r["available"] for r in rows)
+    assert len(etfs) == 9 and len(indices) == 4 and all(r["available"] for r in rows)
     assert etfs[0]["perf_5y_pct"] is not None and etfs[0]["perf_20y_pct"] is None
     assert indices[0]["history_years"] > 30 and indices[0]["perf_20y_pct"] is not None  # historique long
     plan = {"allocations": [{"ticker": "CW8.PA", "weight": 100}], "monthly": 200, "initial": 1000, "years": 8}

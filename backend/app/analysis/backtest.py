@@ -5,7 +5,7 @@ Règles simulées
   détenus (score minimal, plafond par secteur) sont achetés à l'ouverture suivante.
 - Chaque ligne reçoit une part égale du portefeuille ; stop à N × ATR sous le cours
   d'entrée ; sortie à la clôture une fois la durée de détention atteinte.
-- Filtre de marché optionnel : aucun achat quand le CAC 40 est sous sa moyenne 200 séances.
+- Filtre de marché optionnel : aucun achat quand l'Euro Stoxx 50 est sous sa moyenne 200 séances.
 
 Ce que le backtest ne voit pas : les fondamentaux et l'actualité (pas d'historique),
 et les sociétés sorties de l'indice (biais du survivant, qui flatte tous les résultats).
@@ -18,6 +18,7 @@ import pandas as pd
 
 from app.analysis.indicators import TRADING_DAYS, compute_all, sma
 from app.analysis.scoring import score_series
+from app.universe import BENCHMARK_LABEL, INDEX_LABEL
 
 MIN_HISTORY = 260
 
@@ -83,7 +84,7 @@ def run_backtest(histories: dict[str, pd.DataFrame], sectors: dict[str, str],
             trend = (index["Close"] > sma(index["Close"], 200)).reindex(dates).ffill()
             market_ok = trend.fillna(True).astype(bool)
         else:
-            notes.append("Indice CAC 40 indisponible : filtre de marché non appliqué.")
+            notes.append(f"Indice {INDEX_LABEL} indisponible : filtre de marché non appliqué.")
 
     cash, held, pending, trades, equity, invested = 1.0, {}, [], [], [], []
     for i, day in enumerate(dates):
@@ -147,10 +148,10 @@ def run_backtest(histories: dict[str, pd.DataFrame], sectors: dict[str, str],
     universe_returns = close.pct_change(fill_method=None).mean(axis=1).fillna(0)
     curves = {"Stratégie": equity, "Univers équipondéré": (1 + universe_returns).cumprod()}
     if etf is not None and etf.index[0] <= dates[0] + pd.Timedelta(days=10):
-        curves["ETF CAC 40 (dividendes réinvestis)"] = etf["Close"].reindex(dates).ffill().bfill()
+        curves[f"{BENCHMARK_LABEL} (dividendes réinvestis)"] = etf["Close"].reindex(dates).ffill().bfill()
     elif index is not None and not index.empty:
-        curves["CAC 40 (hors dividendes)"] = index["Close"].reindex(dates).ffill().bfill()
-        notes.append("L'ETF CAC 40 ne couvre pas toute la période : l'indice affiché ignore "
+        curves[f"{INDEX_LABEL} (hors dividendes)"] = index["Close"].reindex(dates).ffill().bfill()
+        notes.append(f"L'{BENCHMARK_LABEL} ne couvre pas toute la période : l'indice affiché ignore "
                      "les dividendes, ce qui le désavantage d'environ 3 points par an.")
     curves = {k: v / v.iloc[0] for k, v in curves.items()}
 

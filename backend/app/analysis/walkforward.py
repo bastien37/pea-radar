@@ -1,4 +1,4 @@
-"""Validation « walk-forward » de stratégies simples face à l'ETF CAC 40.
+"""Validation « walk-forward » de stratégies simples face à l'ETF de référence.
 
 Principe : on choisit le meilleur réglage d'une stratégie sur une fenêtre d'apprentissage
 (3 ans par défaut), on l'applique tel quel à l'année suivante, qu'il n'a jamais vue, puis on
