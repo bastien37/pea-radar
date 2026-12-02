@@ -18,6 +18,8 @@ from pathlib import Path
 _DATA = Path(__file__).parent / "data"
 # Référence : la zone euro. Filtre de tendance sur l'Euro Stoxx 50 ; ETF Amundi Euro Stoxx 50 II
 # (capitalisant, éligible PEA, depuis 2001) pour mesurer si un titre fait mieux que le marché.
+# Symboles acceptés par l'API (ex. AIR.PA, NDA-FI.HE) ; tout symbole est aussi vérifié dans l'univers.
+TICKER_PATTERN = r"^[A-Z0-9][A-Z0-9-]{0,8}\.[A-Z]{2}$"
 INDEX_TICKER = "^STOXX50E"
 INDEX_LABEL = "Euro Stoxx 50"
 BENCHMARK_ETF = "MSE.PA"

@@ -263,3 +263,31 @@ def test_llm_finds_json_among_text():
 def test_llm_without_key_or_news():
     assert llm.analyse_news("Airbus", "AIR.PA", HEADLINES)["status"] == "no_key"
     assert llm.analyse_news("Airbus", "AIR.PA", [])["status"] == "no_news"
+
+
+def test_stock_profile_is_translated_once_then_kept(auth_client, monkeypatch):
+    calls = _fake_openrouter(monkeypatch, "AIR.PA est une société fictive utilisée pour les tests.")
+    first = auth_client.get("/api/stocks/AIR.PA/profile").json()
+    assert first["translated"] and first["summary"].startswith("AIR.PA est une société fictive")
+    assert first["industry"] and first["employees"] and first["website"] is None
+    again = auth_client.get("/api/stocks/AIR.PA/profile").json()
+    assert again["summary"] == first["summary"] and len(calls) == 1  # traduction gardée : 1 appel
+    assert auth_client.get("/api/stocks/XX.PA/profile").status_code == 404
+
+
+def test_stock_profile_falls_back_to_english_without_key(auth_client):
+    p = auth_client.get("/api/stocks/BNP.PA/profile").json()
+    assert not p["translated"] and "fictitious company" in p["summary"]
+
+
+def test_every_universe_ticker_passes_the_api_check(monkeypatch):
+    import re
+
+    from app.universe import TICKER_PATTERN, load_etfs, load_universe
+    monkeypatch.delenv("PEA_UNIVERSE_LIMIT")
+    load_universe.cache_clear()
+    try:
+        bad = [t for t in [*load_universe(), *load_etfs()] if not re.match(TICKER_PATTERN, t)]
+    finally:
+        load_universe.cache_clear()
+    assert not bad and re.match(TICKER_PATTERN, "NDA-FI.HE") and not re.match(TICKER_PATTERN, "../x.PA")

@@ -50,6 +50,10 @@ def _from_yfinance(ticker: str) -> dict:
         "debt_to_equity": _num(info.get("debtToEquity")),  # en % des fonds propres
         "roe": _num(info.get("returnOnEquity")), "dividend_yield_pct": dy,
         "next_earnings": next_earnings,
+        # Profil de la société (écran d'une action) : texte de Yahoo, en anglais
+        "summary_en": str(info.get("longBusinessSummary") or "")[:3000] or None,
+        "industry": info.get("industry"), "hq_country": info.get("country"),
+        "employees": info.get("fullTimeEmployees"), "website": info.get("website"),
     }
 
 
@@ -62,6 +66,8 @@ def _synthetic(ticker: str) -> dict:
         "roe": round(float(rng.uniform(-0.05, 0.3)), 3),
         "dividend_yield_pct": round(float(rng.uniform(0, 7)), 2),
         "next_earnings": (date.today() + timedelta(days=int(rng.integers(1, 90)))).isoformat(),
+        "summary_en": f"{ticker} is a fictitious company used for testing.", "industry": "Test",
+        "hq_country": "France", "employees": int(rng.integers(100, 100_000)), "website": None,
     }
 
 
@@ -85,6 +91,8 @@ def get_fundamentals(tickers: list[str]) -> dict[str, dict]:
                 if row:
                     out[t] = row.data  # mieux vaut une donnée ancienne que rien
                 continue
+            if row and row.data.get("summary_en") == data.get("summary_en"):
+                data["summary_fr"] = row.data.get("summary_fr")  # garde la traduction (quota IA)
             out[t] = data
             if row:
                 row.data, row.fetched_at = data, utcnow()
@@ -121,3 +129,27 @@ def days_to_earnings(f: dict | None) -> int | None:
         return (date.fromisoformat(f["next_earnings"]) - date.today()).days
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def get_profile(ticker: str) -> dict:
+    """Activité de la société, traduite en français une seule fois (traduction conservée en base)."""
+    from app.news.llm import translate_summary
+
+    f = get_fundamentals([ticker]).get(ticker) or {}
+    if f.get("summary_en") and not f.get("summary_fr"):
+        fr = translate_summary(f["summary_en"])
+        if fr:
+            f = {**f, "summary_fr": fr}
+            with SessionLocal() as db:
+                row = db.get(Fundamental, ticker)
+                if row:
+                    row.data = f
+                    db.commit()
+    site = f.get("website") or ""
+    return {
+        "summary": f.get("summary_fr") or f.get("summary_en"),
+        "translated": bool(f.get("summary_fr")),
+        "industry": f.get("industry"), "hq_country": f.get("hq_country"),
+        "employees": f.get("employees"),
+        "website": site if site.startswith(("https://", "http://")) else None,
+    }

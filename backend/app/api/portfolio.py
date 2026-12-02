@@ -9,12 +9,13 @@ from app.db import get_db
 from app.models import User
 from app.security import get_current_user
 from app.services import simulation as sim
+from app.universe import TICKER_PATTERN
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
 
 class OrderIn(BaseModel):
-    ticker: str = Field(pattern=r"^[A-Z0-9]{1,8}\.[A-Z]{2}$")
+    ticker: str = Field(pattern=TICKER_PATTERN)
     side: Literal["buy", "sell"]
     quantity: int = Field(gt=0, le=1_000_000)
 

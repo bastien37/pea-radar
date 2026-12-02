@@ -18,6 +18,40 @@ function Panel({ title, children }: { title: string; children: React.ReactElemen
   );
 }
 
+interface Profile {
+  summary: string | null; translated: boolean; industry: string | null; hq_country: string | null;
+  employees: number | null; website: string | null;
+}
+
+function About({ ticker }: { ticker: string }) {
+  const [p, setP] = useState<Profile | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setP(null); setFailed(false);
+    api.get<Profile>(`/stocks/${encodeURIComponent(ticker)}/profile`).then(setP).catch(() => setFailed(true));
+  }, [ticker]);
+  if (failed) return null;
+  if (!p) return <p className="card muted small">Chargement de la présentation de la société…</p>;
+  const facts = [p.industry, p.hq_country,
+    p.employees ? `${p.employees.toLocaleString("fr-FR")} salariés` : null].filter(Boolean).join(" · ");
+  return (
+    <div className="card">
+      <h3>Ce que fait la société</h3>
+      <p>{p.summary ?? "Présentation non disponible chez Yahoo Finance."}</p>
+      {p.summary && !p.translated && (
+        <p className="muted small">Texte d'origine en anglais : la traduction sera faite à une prochaine visite (quota gratuit de l'IA épuisé ou clé absente).</p>
+      )}
+      {(facts || p.website) && (
+        <p className="muted small">
+          {facts}{facts && p.website && " · "}
+          {p.website && <a href={p.website} target="_blank" rel="noopener noreferrer">site officiel</a>}
+        </p>
+      )}
+      <p className="muted small">Source : Yahoo Finance{p.translated && ", traduit et résumé par l'IA"}.</p>
+    </div>
+  );
+}
+
 export default function Stock() {
   const { ticker = "" } = useParams();
   const [data, setData] = useState<{ name: string; series: SeriesPoint[] } | null>(null);
@@ -38,6 +72,7 @@ export default function Stock() {
     <>
       <p><Link to="/">← Actions</Link> · <Link to="/etf">ETF</Link></p>
       <h1>{data.name} <span className="muted small">{ticker}</span></h1>
+      <About ticker={ticker} />
       <Panel title="Cours et moyennes mobiles (20, 50, 200 séances)">
         <LineChart data={s}>
           {grid}{x}<YAxis {...AXIS} domain={["auto", "auto"]} width={50} /><Tooltip {...TIP} />
