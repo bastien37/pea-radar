@@ -81,7 +81,8 @@ def get_fundamentals(tickers: list[str]) -> dict[str, dict]:
         for t in tickers:
             row = cached.get(t)
             fetched = row.fetched_at if row else None
-            if fetched and (fetched if fetched.tzinfo else fetched.replace(tzinfo=limit.tzinfo)) > limit:
+            fresh = fetched and (fetched if fetched.tzinfo else fetched.replace(tzinfo=limit.tzinfo)) > limit
+            if fresh and "summary_en" in row.data:  # données d'avant le profil société : à recharger
                 out[t] = row.data
                 continue
             try:

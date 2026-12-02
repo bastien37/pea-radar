@@ -291,3 +291,14 @@ def test_every_universe_ticker_passes_the_api_check(monkeypatch):
     finally:
         load_universe.cache_clear()
     assert not bad and re.match(TICKER_PATTERN, "NDA-FI.HE") and not re.match(TICKER_PATTERN, "../x.PA")
+
+
+def test_stock_profile_refetches_fundamentals_cached_before_profiles(auth_client):
+    from app.db import SessionLocal
+    from app.models import Fundamental, utcnow
+
+    with SessionLocal() as db:  # cache récent, mais au format d'avant le profil
+        db.merge(Fundamental(ticker="SAF.PA", data={"pe": 20.0}, fetched_at=utcnow()))
+        db.commit()
+    p = auth_client.get("/api/stocks/SAF.PA/profile").json()
+    assert p["summary"] and "fictitious company" in p["summary"]
