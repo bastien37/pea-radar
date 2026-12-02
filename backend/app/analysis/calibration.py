@@ -67,7 +67,7 @@ def _horizons(pooled: pd.DataFrame) -> list[int]:
 def outcomes(pooled: pd.DataFrame, bench: pd.DataFrame) -> pd.DataFrame:
     """Une ligne par titre et par jour : facteurs, puis 1 / 0 / NaN (inconnu) par horizon."""
     b = bench.reindex(pooled.index)
-    keep = [c for c in ("ticker", "sector", *FACTORS) if c in pooled.columns]
+    keep = [c for c in ("ticker", "sector", "eligible", *FACTORS) if c in pooled.columns]
     out = pooled[keep].copy()
     for h in _horizons(pooled):
         diff = pooled[h].to_numpy(dtype=float) - b[h].to_numpy(dtype=float)
@@ -184,9 +184,17 @@ def _brier_table(p: np.ndarray, y: np.ndarray) -> list[dict]:
     return table
 
 
+def _known(df: pd.DataFrame, h: int) -> np.ndarray:
+    """Lignes à l'issue connue, limitées à l'univers daté quand il est fourni (biais du survivant)."""
+    ok = ~np.isnan(df[h].to_numpy()) & ~np.isnan(df["score"].to_numpy())
+    if "eligible" in df.columns:
+        ok &= df["eligible"].to_numpy(dtype=bool)
+    return np.flatnonzero(ok)
+
+
 def evaluate(df: pd.DataFrame, x: Design, h: int) -> dict | None:
     """Calibration hors échantillon des deux modèles sur les dernières années, pour un horizon."""
-    known = np.flatnonzero(~np.isnan(df[h].to_numpy()) & ~np.isnan(df["score"].to_numpy()))
+    known = _known(df, h)
     if not len(known):
         return None
     dates = df.index[known]
@@ -248,7 +256,7 @@ def calibrate(pooled: pd.DataFrame, bench: pd.DataFrame) -> Calibration:
     last = (df.reset_index().groupby("ticker").tail(1).index.to_numpy()
             if "ticker" in df.columns else np.array([], dtype=int))
     for h in _horizons(pooled):
-        known = np.flatnonzero(~np.isnan(df[h].to_numpy()) & ~np.isnan(df["score"].to_numpy()))
+        known = _known(df, h)
         if len(known) < MIN_TRAIN:
             continue
         report = evaluate(df, x, h)

@@ -8,7 +8,7 @@ Règles simulées
 - Filtre de marché optionnel : aucun achat quand l'Euro Stoxx 50 est sous sa moyenne 200 séances.
 
 Ce que le backtest ne voit pas : les fondamentaux et l'actualité (pas d'historique),
-et les sociétés sorties de l'indice (biais du survivant, qui flatte tous les résultats).
+et les sociétés disparues depuis (biais du survivant, réduit par l'univers daté : voir pit.py).
 """
 
 from dataclasses import asdict, dataclass
@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from app.analysis.indicators import TRADING_DAYS, compute_all, sma
+from app.analysis.pit import liquid_mask
 from app.analysis.scoring import score_series
 from app.universe import BENCHMARK_LABEL, INDEX_LABEL
 
@@ -76,6 +77,9 @@ def run_backtest(histories: dict[str, pd.DataFrame], sectors: dict[str, str],
     dates, close = dates[first:], close.iloc[first:]
     opn, low, atr, score = (frames[k].iloc[first:] for k in ("open", "low", "atr", "score"))
     mark = close.ffill()
+    # Univers daté : seuls les titres déjà parmi les plus échangés ce jour-là peuvent être achetés.
+    eligible = liquid_mask({t: histories[t] for t in close.columns}).reindex(
+        index=dates, columns=close.columns, fill_value=False)
 
     market_ok = pd.Series(True, index=dates)
     notes = []
@@ -131,7 +135,7 @@ def run_backtest(histories: dict[str, pd.DataFrame], sectors: dict[str, str],
             for t in held:
                 per_sector[sectors[t]] = per_sector.get(sectors[t], 0) + 1
             free = params.positions - len(held)
-            ranked = score.loc[day].dropna().sort_values(ascending=False)
+            ranked = score.loc[day][eligible.loc[day]].dropna().sort_values(ascending=False)
             for ticker, value in ranked.items():
                 if free == 0 or value < params.min_score:
                     break
@@ -145,7 +149,8 @@ def run_backtest(histories: dict[str, pd.DataFrame], sectors: dict[str, str],
                 free -= 1
 
     equity = pd.Series(equity, index=dates)
-    universe_returns = close.pct_change(fill_method=None).mean(axis=1).fillna(0)
+    universe_returns = close.pct_change(fill_method=None).where(
+        eligible.shift(1, fill_value=False)).mean(axis=1).fillna(0)
     curves = {"Stratégie": equity, "Univers équipondéré": (1 + universe_returns).cumprod()}
     if etf is not None and etf.index[0] <= dates[0] + pd.Timedelta(days=10):
         curves[f"{BENCHMARK_LABEL} (dividendes réinvestis)"] = etf["Close"].reindex(dates).ffill().bfill()
@@ -180,8 +185,9 @@ def run_backtest(histories: dict[str, pd.DataFrame], sectors: dict[str, str],
         "curve": [{"date": d.strftime("%Y-%m-%d"), **{k: round(float(v) * 100, 1) for k, v in row.items()}}
                   for d, row in weekly.iterrows()],
         "notes": notes + [
-            "Biais du survivant : seules les sociétés aujourd'hui dans l'indice sont testées, "
-            "ce qui embellit la stratégie comme l'univers équipondéré.",
+            "Biais du survivant réduit : à chaque date, seuls les titres déjà parmi les 200 plus "
+            "échangés ce jour-là sont pris en compte. Les sociétés disparues depuis (rachetées, en "
+            "faillite) restent absentes, faute de cours gratuits : le résultat reste un peu embelli.",
             "Fondamentaux et actualités ne sont pas rejoués : seul le score technique est testé.",
             "Exécution à l'ouverture sans décalage de cours ; frais de "
             + f"{params.fee_rate * 100:g}".replace(".", ",") + " % par ordre.",

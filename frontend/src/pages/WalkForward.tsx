@@ -65,7 +65,7 @@ export default function WalkForward() {
             {r.period.test_years} années de test, du {r.period.start} au {r.period.end}, sur {r.period.tickers} titres.{" "}
             {r.winners.length === 0
               ? "Sur cette période, aucune n'a fait durablement mieux que l'ETF et l'univers, frais inclus."
-              : "Ce résultat reste embelli par le biais du survivant : à confirmer en simulation avant toute décision."}
+              : "Ce résultat reste un peu embelli par le biais du survivant (sociétés disparues absentes) : à confirmer en simulation avant toute décision."}
           </p>
           <p className="muted small">{r.rule}</p>
           <div className="card scroll">

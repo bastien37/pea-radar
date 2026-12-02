@@ -168,7 +168,7 @@ function Validation({ bt, wf }: { bt: Backtest | null | undefined; wf: WalkForwa
     return (
       <p className="card ok">
         <strong>Score validé par le dernier backtest</strong> ({pct(strat, 2)} par an, contre {pct(best, 2)} pour
-        la meilleure référence). Ce résultat reste embelli par le biais du survivant. {link}
+        la meilleure référence). Ce résultat reste un peu embelli par le biais du survivant (sociétés disparues absentes). {link}
       </p>
     );
   }

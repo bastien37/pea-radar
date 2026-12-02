@@ -15,6 +15,7 @@ from sqlalchemy import select
 from app.analysis import news_eval
 from app.analysis.calibration import MODEL_LABELS, Calibration, benchmark_forward, calibrate
 from app.analysis.indicators import TRADING_DAYS, compute_all, sma
+from app.analysis.pit import liquid_mask
 from app.analysis.scoring import (
     CALIBRATION_HORIZONS,
     RISK_LABELS,
@@ -49,6 +50,8 @@ def analyse_universe(histories: dict[str, pd.DataFrame]) -> tuple[list[dict], di
     """Retourne (classement technique, contexte par ticker, échantillon score/rendements)."""
     universe = load_universe()
     ranking, ctx, pooled = [], {}, []
+    # Univers daté (biais du survivant) : sert à la calibration sur le passé.
+    eligible = liquid_mask({t: df for t, df in histories.items() if t in universe})
     for ticker, df in histories.items():
         if ticker not in universe or len(df) < MIN_HISTORY:
             continue
@@ -62,6 +65,8 @@ def analyse_universe(histories: dict[str, pd.DataFrame]) -> tuple[list[dict], di
             mom_12_1=close.shift(21) / close.shift(TRADING_DAYS) - 1,  # 12 mois hors dernier mois
             volatility=ind["volatility"], dist_sma200=close / ind["sma200"] - 1,
             drawdown_1y=ind["drawdown_1y"], ticker=ticker, sector=universe[ticker].sector,
+            eligible=eligible[ticker].reindex(close.index, fill_value=False)
+            if ticker in eligible else False,
         ).dropna(subset=["score"])
         pooled.append(study)
         last, sub = ind.iloc[-1], subscores(ind).iloc[-1]

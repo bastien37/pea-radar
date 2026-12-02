@@ -156,3 +156,39 @@ def test_scan_records_its_policy(auth_client):
     policy = auth_client.get("/api/scans/latest").json()["result"]["market"]["policy"]
     assert policy["news_verdict"] == "insuffisant" and policy["news_bonus"] is True
     assert isinstance(policy["ranking_by_probability"], bool) and policy["ranking_horizon"] == 40
+
+
+def test_dated_universe_ignores_a_stock_before_it_became_big():
+    """Biais du survivant : une petite valeur devenue grande n'est retenue qu'une fois grande."""
+    from app.analysis.pit import liquid_mask
+
+    dates = pd.bdate_range("2020-01-01", periods=300)
+    big = pd.DataFrame({"Close": 100.0, "Volume": 1e6}, index=dates)
+    riser = pd.DataFrame({"Close": 100.0, "Volume": np.where(np.arange(300) < 150, 1e3, 1e7)}, index=dates)
+    mask = liquid_mask({"BIG1": big, "BIG2": big, "RISER": riser}, top_n=2)
+    assert not mask.loc[dates[100], "RISER"] and mask.loc[dates[100], "BIG1"]
+    assert mask.loc[dates[299], "RISER"]  # devenue la plus échangée : retenue
+    assert not mask.loc[dates[150], "RISER"]  # décision prise avec les données de la veille
+
+
+def test_backtest_and_walkforward_only_pick_from_the_dated_universe(monkeypatch):
+    from app.analysis import backtest, walkforward
+    from app.market.provider import SyntheticProvider
+
+    hist = SyntheticProvider(days=900).history([f"T{k}.PA" for k in range(30)])
+    allowed = {"T0.PA", "T1.PA", "T2.PA"}
+    banned = set(hist) - allowed
+
+    def mask(histories, top_n=200):
+        m = pd.DataFrame(True, index=next(iter(histories.values())).index, columns=list(histories))
+        m[[t for t in banned if t in m]] = False
+        return m
+
+    monkeypatch.setattr(backtest, "liquid_mask", mask)
+    monkeypatch.setattr(walkforward, "liquid_mask", mask)
+    res = backtest.run_backtest(hist, {t: "S" for t in hist}, None, None,
+                                backtest.BacktestParams(years=3, min_score=0, max_per_sector=10))
+    shown = res["trades"]["best"] + res["trades"]["worst"]
+    assert res["trades"]["count"] > 0 and {t["ticker"] for t in shown} <= allowed
+    _, signals = walkforward.build_signals(hist, with_score=False)
+    assert all(signals[k][sorted(banned)].isna().all().all() for k in signals)

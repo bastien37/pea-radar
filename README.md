@@ -106,6 +106,12 @@ backend/   FastAPI, SQLAlchemy, Alembic, environnement uv
 - Premier scan : ~390 titres sur 15 ans, plusieurs minutes de téléchargement, puis ~1 Go de mémoire
   au plus pendant l'analyse.
 
+**Univers daté (biais du survivant)** (`analysis/pit.py`) : backtest, walk-forward et calibration
+ne retiennent, à chaque date passée, que les titres déjà parmi les 200 plus échangés ce jour-là
+(capitaux échangés moyens sur 3 mois, connus la veille). Une valeur devenue grande depuis n'est
+donc pas « connue d'avance ». Les sociétés disparues (rachetées, en faillite) restent absentes,
+faute de cours gratuits : les résultats restent un peu embellis.
+
 ## Méthode d'analyse
 
 **Indicateurs** (calculés en pandas) : moyennes mobiles 20/50/200, RSI 14, MACD 12/26/9,
@@ -196,7 +202,7 @@ optionnel), à parts égales ; sortie au stop (N × ATR) ou à l'échéance ; fr
 Le résultat est comparé à l'univers équipondéré et à l'ETF de référence : rendement annualisé, perte
 maximale, volatilité, Sharpe, détail par année.
 
-Limites : biais du survivant (seules les sociétés aujourd'hui dans l'indice sont testées),
+Limites : biais du survivant réduit mais pas supprimé (voir « Univers daté »),
 fondamentaux et actualités non rejoués, exécution sans décalage de cours.
 
 ## Simulation et automatisation

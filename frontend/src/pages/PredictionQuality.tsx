@@ -71,7 +71,7 @@ function Calibration({ reports }: { reports: Record<string, CalibrationReport> }
       )}
       <p className="muted small">
         Une probabilité bien calibrée se réalise aussi souvent qu'annoncé : 60 % annoncés, environ 6 fois sur 10.
-        Limite : seules les sociétés présentes aujourd'hui dans l'indice sont étudiées (biais du survivant).
+        Biais du survivant réduit : à chaque date, seuls les titres déjà parmi les 200 plus échangés ce jour-là sont étudiés. Les sociétés disparues depuis restent absentes (pas de cours gratuits).
       </p>
     </div>
   );

@@ -17,6 +17,7 @@ import pandas as pd
 
 from app.analysis.backtest import metrics
 from app.analysis.indicators import TRADING_DAYS, compute_all
+from app.analysis.pit import liquid_mask
 from app.analysis.scoring import score_series
 
 # Règle de verdict, fixée avant de regarder les résultats.
@@ -53,7 +54,14 @@ def build_signals(histories: dict[str, pd.DataFrame], with_score: bool = True) -
     if with_score:
         signals["score"] = pd.DataFrame(
             {t: score_series(compute_all(histories[t])) for t in close.columns}).reindex(close.index)
-    return close, signals
+    # Univers daté : seuls les titres déjà parmi les plus échangés ce jour-là peuvent être choisis.
+    eligible = _eligible(histories, close)
+    return close, {k: v.where(eligible) for k, v in signals.items()}
+
+
+def _eligible(histories: dict[str, pd.DataFrame], close: pd.DataFrame) -> pd.DataFrame:
+    return liquid_mask({t: histories[t] for t in close.columns}).reindex(
+        index=close.index, columns=close.columns, fill_value=False)
 
 
 def simulate(signal: pd.DataFrame, close: pd.DataFrame, top_n: int, rebalance: int,
@@ -133,7 +141,8 @@ def run_walkforward(histories: dict[str, pd.DataFrame], benchmark: pd.DataFrame 
 
     series = {(STRATEGIES.get(k, k)): pd.concat(v) for k, v in oos.items()}
     dates = series[AUTO].index
-    universe = close.pct_change(fill_method=None).mean(axis=1).fillna(0).reindex(dates)
+    eligible = _eligible(histories, close).shift(1, fill_value=False)  # membre la veille
+    universe = close.pct_change(fill_method=None).where(eligible).mean(axis=1).fillna(0).reindex(dates)
     refs = {"Univers équipondéré": universe}
     if benchmark is not None and not benchmark.empty:
         etf_close = benchmark["Close"].reindex(close.index).ffill()
@@ -179,8 +188,10 @@ def run_walkforward(histories: dict[str, pd.DataFrame], benchmark: pd.DataFrame 
         "notes": [
             "L'univers équipondéré profite du même biais du survivant que les stratégies : c'est pourquoi "
             "il faut le battre lui aussi, et pas seulement l'ETF.",
-            "Biais du survivant : seules les sociétés aujourd'hui dans l'indice sont testées. Il avantage "
-            "surtout le momentum, puisque les titres qui ont le plus monté sont ceux qui y sont restés.",
+            "Biais du survivant réduit : à chaque date, seuls les titres déjà parmi les 200 plus "
+            "échangés ce jour-là sont pris en compte. Les sociétés disparues depuis (rachetées, en "
+            "faillite) restent absentes, faute de cours gratuits : le résultat reste un peu embelli. "
+            "Il avantage surtout le momentum.",
             "Un changement de réglage d'une année sur l'autre est facturé comme une vente et un rachat "
             "complets du portefeuille.",
             "Frais de " + f"{params.fee_rate * 100:g}".replace(".", ",") + " % par mouvement, sans "
