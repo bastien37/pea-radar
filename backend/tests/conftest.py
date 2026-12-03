@@ -7,6 +7,7 @@ os.environ.update(
     DATA_PROVIDER="synthetic",
     SECRET_KEY="x" * 48,
     OPENROUTER_API_KEY="",
+    TRANSLATOR_URL="",  # pas d'appel réseau à MyMemory
     ADMIN_EMAIL="admin@example.com",
     PEA_UNIVERSE_LIMIT="20",  # 20 valeurs hors France : suite rapide
 )

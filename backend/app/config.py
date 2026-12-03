@@ -70,6 +70,10 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_timeout_seconds: float = 60.0
 
+    # --- Traduction des descriptions de société (MyMemory, gratuit ; vide = désactivé) ---
+    translator_url: str = "https://api.mymemory.translated.net/get"
+    translator_email: str = ""  # facultatif : quota de 5 000 à 50 000 caractères par jour
+
     # --- Simulation ---
     default_initial_cash: float = 10_000.0
     order_fee_rate: float = Field(default=0.005, ge=0, le=0.05)  # 0,5 % par ordre

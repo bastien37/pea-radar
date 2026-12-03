@@ -41,7 +41,20 @@ def stock_detail(ticker: str = TICKER, days: int = Query(250, ge=30, le=750),
 
 @router.get("/{ticker}/profile")
 def stock_profile(ticker: str = TICKER, _: User = Depends(get_current_user)) -> dict:
-    """Ce que fait la société (séparé des cours : la traduction peut prendre quelques secondes)."""
+    """Ce que fait la société, en anglais tant qu'aucune traduction n'a été demandée."""
     if ticker not in load_tradable():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Titre hors de l'univers éligible PEA")
     return get_profile(ticker)
+
+
+@router.post("/{ticker}/profile/translate")
+def translate_profile(ticker: str = TICKER, _: User = Depends(get_current_user)) -> dict:
+    """Traduit la présentation à la demande (MyMemory, l'IA en secours) et la garde en base."""
+    if ticker not in load_tradable():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Titre hors de l'univers éligible PEA")
+    p = get_profile(ticker, translate=True)
+    if p["summary"] and not p["translated"]:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            "Traduction indisponible pour le moment (quota gratuit atteint ?), "
+                            "réessayez plus tard.")
+    return p

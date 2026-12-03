@@ -265,19 +265,44 @@ def test_llm_without_key_or_news():
     assert llm.analyse_news("Airbus", "AIR.PA", [])["status"] == "no_news"
 
 
-def test_stock_profile_is_translated_once_then_kept(auth_client, monkeypatch):
+def test_stock_profile_is_translated_only_on_request_then_kept(auth_client, monkeypatch):
     calls = _fake_openrouter(monkeypatch, "AIR.PA est une société fictive utilisée pour les tests.")
-    first = auth_client.get("/api/stocks/AIR.PA/profile").json()
-    assert first["translated"] and first["summary"].startswith("AIR.PA est une société fictive")
-    assert first["industry"] and first["employees"] and first["website"] is None
+    shown = auth_client.get("/api/stocks/AIR.PA/profile").json()
+    assert not shown["translated"] and "fictitious company" in shown["summary"] and not calls
+    assert shown["industry"] and shown["employees"] and shown["website"] is None
+    done = auth_client.post("/api/stocks/AIR.PA/profile/translate", headers=XHR).json()
+    assert done["translated"] and done["translated_by"] == "l'IA"  # MyMemory coupé en test : l'IA en secours
     again = auth_client.get("/api/stocks/AIR.PA/profile").json()
-    assert again["summary"] == first["summary"] and len(calls) == 1  # traduction gardée : 1 appel
-    assert auth_client.get("/api/stocks/XX.PA/profile").status_code == 404
+    assert again["summary"] == done["summary"] and len(calls) == 1  # traduction gardée en base
+    assert auth_client.post("/api/stocks/XX.PA/profile/translate", headers=XHR).status_code == 404
 
 
-def test_stock_profile_falls_back_to_english_without_key(auth_client):
-    p = auth_client.get("/api/stocks/BNP.PA/profile").json()
-    assert not p["translated"] and "fictitious company" in p["summary"]
+def test_stock_profile_translation_unavailable(auth_client):
+    r = auth_client.post("/api/stocks/BNP.PA/profile/translate", headers=XHR)
+    assert r.status_code == 503
+    assert not auth_client.get("/api/stocks/BNP.PA/profile").json()["translated"]
+
+
+def test_mymemory_translates_by_chunks_and_detects_quota(monkeypatch):
+    from app.config import get_settings
+    from app.news import mymemory
+    monkeypatch.setattr(get_settings(), "translator_url", "https://mymemory.test/get")
+    text = " ".join(f"Sentence number {i} describes the company activity in detail." for i in range(30))
+    parts = mymemory.chunks(text)
+    assert len(parts) > 1 and all(len(p.encode()) <= mymemory.CHUNK_BYTES for p in parts)
+    assert sum(len(p) for p in parts) <= mymemory.MAX_CHARS
+    assert mymemory.chunks("x" * 2000)[0] and all(len(p.encode()) <= 450 for p in mymemory.chunks("é" * 900))
+    reply = {"text": "L&#39;entreprise conçoit des avions.", "status": 200}
+
+    def get(url, params, timeout):
+        assert params["langpair"] == "en|fr"
+        body = {"responseData": {"translatedText": reply["text"]}, "responseStatus": reply["status"]}
+        return httpx.Response(200, json=body, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(mymemory.httpx, "get", get)
+    assert mymemory.translate("The company designs aircraft.") == "L'entreprise conçoit des avions."
+    reply.update(text="MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY", status=429)
+    assert mymemory.translate("The company designs aircraft.") is None
 
 
 def test_every_universe_ticker_passes_the_api_check(monkeypatch):

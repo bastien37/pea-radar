@@ -93,7 +93,8 @@ def get_fundamentals(tickers: list[str]) -> dict[str, dict]:
                     out[t] = row.data  # mieux vaut une donnée ancienne que rien
                 continue
             if row and row.data.get("summary_en") == data.get("summary_en"):
-                data["summary_fr"] = row.data.get("summary_fr")  # garde la traduction (quota IA)
+                data["summary_fr"] = row.data.get("summary_fr")  # garde la traduction demandée
+                data["summary_fr_by"] = row.data.get("summary_fr_by")
             out[t] = data
             if row:
                 row.data, row.fetched_at = data, utcnow()
@@ -132,15 +133,18 @@ def days_to_earnings(f: dict | None) -> int | None:
         return None
 
 
-def get_profile(ticker: str) -> dict:
-    """Activité de la société, traduite en français une seule fois (traduction conservée en base)."""
+def get_profile(ticker: str, translate: bool = False) -> dict:
+    """Activité de la société ; traduite en français seulement à la demande, traduction gardée en base."""
+    from app.news import mymemory
     from app.news.llm import translate_summary
 
     f = get_fundamentals([ticker]).get(ticker) or {}
-    if f.get("summary_en") and not f.get("summary_fr"):
-        fr = translate_summary(f["summary_en"])
+    if translate and f.get("summary_en") and not f.get("summary_fr"):
+        fr, by = mymemory.translate(f["summary_en"]), "MyMemory"
+        if not fr:  # quota MyMemory atteint ou service indisponible : l'IA en secours
+            fr, by = translate_summary(f["summary_en"]), "l'IA"
         if fr:
-            f = {**f, "summary_fr": fr}
+            f = {**f, "summary_fr": fr, "summary_fr_by": by}
             with SessionLocal() as db:
                 row = db.get(Fundamental, ticker)
                 if row:
@@ -150,6 +154,7 @@ def get_profile(ticker: str) -> dict:
     return {
         "summary": f.get("summary_fr") or f.get("summary_en"),
         "translated": bool(f.get("summary_fr")),
+        "translated_by": f.get("summary_fr_by") or ("l'IA" if f.get("summary_fr") else None),
         "industry": f.get("industry"), "hq_country": f.get("hq_country"),
         "employees": f.get("employees"),
         "website": site if site.startswith(("https://", "http://")) else None,

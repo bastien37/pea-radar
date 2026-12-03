@@ -19,17 +19,24 @@ function Panel({ title, children }: { title: string; children: React.ReactElemen
 }
 
 interface Profile {
-  summary: string | null; translated: boolean; industry: string | null; hq_country: string | null;
-  employees: number | null; website: string | null;
+  summary: string | null; translated: boolean; translated_by: string | null; industry: string | null;
+  hq_country: string | null; employees: number | null; website: string | null;
 }
 
-function About({ ticker }: { ticker: string }) {
+export function About({ ticker }: { ticker: string }) {
   const [p, setP] = useState<Profile | null>(null);
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   useEffect(() => {
-    setP(null); setFailed(false);
+    setP(null); setFailed(false); setError("");
     api.get<Profile>(`/stocks/${encodeURIComponent(ticker)}/profile`).then(setP).catch(() => setFailed(true));
   }, [ticker]);
+  const translate = () => {
+    setBusy(true); setError("");
+    api.post<Profile>(`/stocks/${encodeURIComponent(ticker)}/profile/translate`)
+      .then(setP).catch((e: Error) => setError(e.message)).finally(() => setBusy(false));
+  };
   if (failed) return null;
   if (!p) return <p className="card muted small">Chargement de la présentation de la société…</p>;
   const facts = [p.industry, p.hq_country,
@@ -39,7 +46,10 @@ function About({ ticker }: { ticker: string }) {
       <h3>Ce que fait la société</h3>
       <p>{p.summary ?? "Présentation non disponible chez Yahoo Finance."}</p>
       {p.summary && !p.translated && (
-        <p className="muted small">Texte d'origine en anglais : la traduction sera faite à une prochaine visite (quota gratuit de l'IA épuisé ou clé absente).</p>
+        <p>
+          <button onClick={translate} disabled={busy}>{busy ? "Traduction…" : "Traduire en français"}</button>
+          {error && <span className="error small"> {error}</span>}
+        </p>
       )}
       {(facts || p.website) && (
         <p className="muted small">
@@ -47,7 +57,7 @@ function About({ ticker }: { ticker: string }) {
           {p.website && <a href={p.website} target="_blank" rel="noopener noreferrer">site officiel</a>}
         </p>
       )}
-      <p className="muted small">Source : Yahoo Finance{p.translated && ", traduit et résumé par l'IA"}.</p>
+      <p className="muted small">Source : Yahoo Finance{p.translated && `, traduit par ${p.translated_by ?? "l'IA"}`}.</p>
     </div>
   );
 }

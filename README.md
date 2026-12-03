@@ -148,6 +148,11 @@ dépasse 35 %, ±1 selon l'actualité, +1 en marché défavorable. Stop suggér�
 `openrouter/free` (`OPENROUTER_MODEL`), qui renvoie sentiment, confiance, synthèse, catalyseurs et
 risques. Le score est ajusté de ±10 points au plus.
 
+**Présentation de la société** (fiche d'une action) : description Yahoo en anglais. Le bouton
+« Traduire en français » la traduit par MyMemory (gratuit, sans compte ; `TRANSLATOR_EMAIL` fait
+passer le quota de 5 000 à 50 000 caractères par jour), avec l'IA en secours. La traduction est
+gardée en base et réaffichée ensuite sans nouvel appel.
+
 **Probabilité de faire mieux que l'ETF de référence** (`analysis/calibration.py`) : pour chaque
 jour de l'historique de chaque titre, ses facteurs et la réponse à « a-t-il battu l'ETF de référence
 (dividendes réinvestis ; l'indice avant la création de l'ETF) sur 10 à 250 séances ? ». Deux modèles
