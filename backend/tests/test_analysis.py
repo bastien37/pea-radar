@@ -68,12 +68,19 @@ def test_estimate_uses_history_then_falls_back():
 
 
 def test_universe_files_cover_the_eurozone_and_exclude_non_pea(monkeypatch):
+    from app.config import get_settings
     monkeypatch.delenv("PEA_UNIVERSE_LIMIT")
+    monkeypatch.setattr(get_settings(), "universe_paris_only", False)
     load_universe.cache_clear()
     try:
         u = load_universe()
+        monkeypatch.setattr(get_settings(), "universe_paris_only", True)
+        load_universe.cache_clear()
+        paris = load_universe()  # réglage par défaut : minimum par ordre imposé hors de Paris
     finally:
         load_universe.cache_clear()
+    assert all(t.endswith(".PA") for t in paris) and "AIR.PA" in paris and "SAP.DE" not in paris
+    assert len(paris) == 111
     assert "AIR.PA" in u and "SAP.DE" in u and "ENEL.MI" in u and "ASML.AS" in u and len(u) > 380
     assert "URW.PA" not in u and "COFB.BR" not in u and "MRL.MC" not in u  # foncières exonérées d'IS
     assert "SHELL.AS" not in u  # immatriculée hors zone euro

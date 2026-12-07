@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     login_window_seconds: int = 300
 
     # --- Données de marché ---
+    # Les courtiers français imposent un montant minimum par ordre sur les marchés étrangers
+    # (1 525 € chez certains) : à true, le scan s'en tient aux valeurs cotées à Paris.
+    universe_paris_only: bool = True
+
     data_provider: Literal["yfinance", "synthetic"] = "yfinance"
     history_period: str = "15y"
     price_cache_seconds: int = 6 * 3600

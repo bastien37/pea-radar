@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from app.config import get_settings
+
 _DATA = Path(__file__).parent / "data"
 # Référence : la zone euro. Filtre de tendance sur l'Euro Stoxx 50 ; ETF Amundi Euro Stoxx 50 II
 # (capitalisant, éligible PEA, depuis 2001) pour mesurer si un titre fait mieux que le marché.
@@ -54,6 +56,8 @@ def load_universe() -> dict[str, Stock]:
             part = part[:: max(len(part) // limit, 1)][:limit]
         rows += part
     stocks = {s.ticker: s for s in rows if s.pea}
+    if get_settings().universe_paris_only:
+        stocks = {t: s for t, s in stocks.items() if t.endswith(".PA")}
     return stocks
 
 

@@ -1,6 +1,6 @@
 # PEA Radar
 
-Application web qui classe ~390 actions de la zone euro éligibles au PEA (indicateurs techniques,
+Application web qui classe les actions de la zone euro éligibles au PEA (indicateurs techniques,
 fondamentaux, actualité analysée par un modèle gratuit d'OpenRouter), teste la stratégie sur le
 passé et la suit dans un portefeuille fictif.
 
@@ -92,7 +92,10 @@ backend/   FastAPI, SQLAlchemy, Alembic, environnement uv
 
 ## Univers et référence
 
-- **Univers** : SBF 120 (`sbf120.csv`) et, pour le reste de la zone euro (`eurozone.csv`), DAX, MDAX,
+- **Univers** : par défaut, les 111 valeurs cotées à Paris (`UNIVERSE_PARIS_ONLY=true`), parce que
+  les courtiers français imposent un montant minimum par ordre sur les marchés étrangers (1 525 €
+  chez certains), ce qui rend ces titres inachetables en petites lignes. À `false`, l'univers
+  couvre ~390 titres : SBF 120 (`sbf120.csv`) et, pour le reste de la zone euro (`eurozone.csv`), DAX, MDAX,
   AEX, AMX, BEL 20, FTSE MIB, IBEX 35, PSI, ATX, ISEQ 20 et OMX Helsinki 25, limités aux sociétés
   dont l'ISIN est d'un pays de la zone euro (Shell, Unilever, RELX, HAL… exclues). Les foncières
   exonérées d'impôt sur les sociétés (SIIC, SIR belges, SOCIMI, FBI, REIT irlandaises) sont marquées
