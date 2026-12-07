@@ -2,7 +2,7 @@ from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -18,6 +18,13 @@ class OrderIn(BaseModel):
     ticker: str = Field(pattern=TICKER_PATTERN)
     side: Literal["buy", "sell"]
     quantity: int = Field(gt=0, le=1_000_000)
+    on: date | None = None  # achat déjà fait : date d'achat, au cours de clôture de ce jour-là
+
+    @model_validator(mode="after")
+    def _past_buy_only(self) -> "OrderIn":
+        if self.on is not None and (self.side != "buy" or self.on > date.today()):
+            raise ValueError("Seul un achat peut être antidaté, et pas dans le futur")
+        return self
 
 
 class ResetIn(BaseModel):
@@ -56,8 +63,12 @@ def view(user: User = Depends(get_current_user), db: Session = Depends(get_db)) 
 @router.post("/orders", status_code=status.HTTP_201_CREATED)
 def order(body: OrderIn, user: User = Depends(get_current_user),
           db: Session = Depends(get_db)) -> dict:
-    sim.place_order(db, user, body.ticker, body.side, body.quantity)
+    sim.place_order(db, user, body.ticker, body.side, body.quantity, on=body.on)
     return sim.portfolio_view(db, user)
+
+
+def _chronological(t) -> tuple:  # un achat antidaté se range à sa date, pas à sa saisie
+    return t.executed_at.replace(tzinfo=None), t.id
 
 
 @router.get("/trades")
@@ -66,7 +77,7 @@ def trades(user: User = Depends(get_current_user), db: Session = Depends(get_db)
     return [{"id": t.id, "ticker": t.ticker, "side": t.side, "quantity": t.quantity,
              "price": t.price, "fee": t.fee, "realized_pnl": t.realized_pnl,
              "executed_at": t.executed_at}
-            for t in sorted(pf.trades, key=lambda t: t.id, reverse=True)]
+            for t in sorted(pf.trades, key=_chronological, reverse=True)]
 
 
 @router.post("/reset")

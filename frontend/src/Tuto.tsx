@@ -40,6 +40,7 @@ const TOPICS: Record<string, { title: string; intro: string; items: Item[] }> = 
       ["Net d'impôt si retrait", "Ce qu'il resterait du gain si vous retiriez tout aujourd'hui. Avant 5 ans de PEA, le gain est taxé à 31,4 % (12,8 % d'impôt sur le revenu et 18,6 % de prélèvements sociaux) et le retrait ferme le plan. Après 5 ans, seuls les prélèvements sociaux de 18,6 % restent dus. Tant que l'argent reste sur le plan, rien n'est prélevé."],
       ["Date d'ouverture du PEA", "Elle fixe le début du délai de 5 ans. Indiquez celle de votre vrai PEA pour un calcul réaliste."],
       ["Suivi automatique", "Quand il est activé, chaque scan vend les positions arrivées au stop, à l'objectif ou à l'échéance, puis achète les meilleures opportunités à parts égales. Il n'achète rien quand le marché est baissier. C'est le moyen de tester la stratégie sans intervenir."],
+      ["Date d'achat", "Laissez vide pour acheter au dernier cours. Remplie, elle sert à saisir un achat déjà fait : il est passé au cours de clôture de ce jour-là (ou de la séance suivante si la Bourse était fermée), et la position date de ce jour."],
       ["Prix de revient", "Le prix moyen payé par action, frais d'achat inclus."],
       ["+/− latente", "Le gain ou la perte d'une position encore ouverte, si elle était vendue au dernier cours (hors frais de vente)."],
       ["Stop / Objectif", "Repris de la recommandation au moment de l'achat : le cours de protection et le cours visé (cours d'achat plus gain estimé)."],

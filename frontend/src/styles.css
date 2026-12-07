@@ -61,7 +61,7 @@ label { display: block; font-size: .85rem; color: var(--muted); }
 .risk { font-weight: 500; white-space: nowrap; }
 .risk-1, .risk-2 { color: var(--pos); } .risk-3 { color: var(--warn); } .risk-4, .risk-5 { color: var(--neg); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
-.order { display: grid; grid-template-columns: 2fr 1fr auto auto; gap: .8rem; align-items: end; }
+.order { display: grid; grid-template-columns: 2fr 1fr 1fr auto auto; gap: .8rem; align-items: end; }
 @media (max-width: 640px) { .order { grid-template-columns: 1fr; } }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid var(--line); white-space: nowrap; }

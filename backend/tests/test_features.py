@@ -549,3 +549,25 @@ def test_auto_scan_runs_only_when_due(monkeypatch):
     assert auto_scan.check_and_scan() is False and not launched
     monkeypatch.setattr("app.daily_scan.scan_due", lambda: True)
     assert auto_scan.check_and_scan() is True and launched == [1]
+
+
+def test_backdated_buy_uses_that_day_close(auth_client):
+    from datetime import date, timedelta
+
+    from app.market.provider import get_provider
+    df = get_provider().history(["AIR.PA"])["AIR.PA"]
+    saturday = next(d.date() for d in df.index[-60:] if d.weekday() == 4) + timedelta(days=1)
+    monday = df[df.index >= str(saturday)].iloc[0]
+    order = {"ticker": "AIR.PA", "side": "buy", "quantity": 2, "on": saturday.isoformat()}
+    pos = auth_client.post("/api/portfolio/orders", json=order).json()["positions"][0]
+    assert pos["opened_on"] == monday.name.strftime("%Y-%m-%d") and pos["elapsed_days"] > 0
+    trade = auth_client.get("/api/portfolio/trades").json()[0]
+    assert trade["price"] == round(float(monday["Close"]), 4) and trade["executed_at"].startswith(pos["opened_on"])
+    later = {"ticker": "AIR.PA", "side": "buy", "quantity": 1}
+    auth_client.post("/api/portfolio/orders", json=later)
+    trades = auth_client.get("/api/portfolio/trades").json()
+    assert trades[0]["quantity"] == 1 and trades[1]["quantity"] == 2  # classés par date d'exécution
+    bad = [{**order, "side": "sell"}, {**order, "on": (date.today() + timedelta(days=1)).isoformat()}]
+    assert all(auth_client.post("/api/portfolio/orders", json=b).status_code == 422 for b in bad)
+    too_old = {**order, "on": "1990-01-02"}
+    assert auth_client.post("/api/portfolio/orders", json=too_old).status_code == 400

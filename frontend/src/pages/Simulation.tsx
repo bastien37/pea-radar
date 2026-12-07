@@ -11,6 +11,7 @@ export default function Simulation() {
   const [stocks, setStocks] = useState<{ ticker: string; name: string; is_etf: boolean }[]>([]);
   const [ticker, setTicker] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const [boughtOn, setBoughtOn] = useState("");  // vide = au dernier cours
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
@@ -34,10 +35,10 @@ export default function Simulation() {
     }).catch(() => undefined);
   }, [refresh]);
 
-  const order = async (side: "buy" | "sell", t = ticker, q = quantity) => {
+  const order = async (side: "buy" | "sell", t = ticker, q = quantity, on?: string) => {
     setError("");
     try {
-      await api.post("/portfolio/orders", { ticker: t, side, quantity: q });
+      await api.post("/portfolio/orders", { ticker: t, side, quantity: q, ...(on ? { on } : {}) });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -115,7 +116,7 @@ export default function Simulation() {
         </label>
       </div>
 
-      <form className="card order" onSubmit={(e: FormEvent) => { e.preventDefault(); order("buy"); }}>
+      <form className="card order" onSubmit={(e: FormEvent) => { e.preventDefault(); order("buy", ticker, quantity, boughtOn); }}>
         <label>Titre
           <select value={ticker} onChange={(e) => setTicker(e.target.value)}>
             <optgroup label="Actions">
@@ -130,8 +131,13 @@ export default function Simulation() {
           <input type="number" min={1} step={1} value={quantity}
                  onChange={(e) => setQuantity(Math.max(1, Math.floor(Number(e.target.value))))} />
         </label>
-        <button>Acheter</button>
-        <button type="button" className="ghost" onClick={() => order("sell")}>Vendre</button>
+        <label title="Pour saisir un achat déjà fait : il est passé au cours de clôture de ce jour-là">
+          Date d'achat
+          <input type="date" value={boughtOn} max={new Date().toISOString().slice(0, 10)}
+                 onChange={(e) => setBoughtOn(e.target.value)} />
+        </label>
+        <button>{boughtOn ? "Saisir l'achat" : "Acheter"}</button>
+        <button type="button" className="ghost" disabled={!!boughtOn} onClick={() => order("sell")}>Vendre</button>
       </form>
 
       {([["Actions", false], ["ETF", true]] as const).map(([title, etf]) => {

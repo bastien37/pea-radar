@@ -1,7 +1,8 @@
 """Portefeuille fictif : ordres au dernier cours de clôture, frais, plus-values, fiscalité PEA."""
 
-from datetime import date
+from datetime import UTC, date, datetime, time
 
+import pandas as pd
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -54,14 +55,31 @@ def plan_from_opportunity(opp: Opportunity, price: float) -> dict:
     }
 
 
+def price_on(ticker: str, day: date) -> tuple[float, str]:
+    """Clôture de la séance du jour donné, ou de la suivante si la Bourse était fermée."""
+    df = get_provider().history([ticker]).get(ticker)
+    if df is None or df.empty:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Cours indisponible")
+    rows = df[df.index >= pd.Timestamp(day)]
+    if pd.Timestamp(day) < df.index[0] or rows.empty:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                            f"Pas de cours à cette date (historique du {df.index[0]:%d/%m/%Y} "
+                            f"au {df.index[-1]:%d/%m/%Y})")
+    return float(rows["Close"].iloc[0]), rows.index[0].strftime("%Y-%m-%d")
+
+
 def place_order(db: Session, user: User, ticker: str, side: str, quantity: int,
-                plan: dict | None = None) -> Trade:
+                plan: dict | None = None, on: date | None = None) -> Trade:
+    """Ordre au dernier cours, ou achat antérieur (on) au cours de clôture de ce jour-là."""
     if ticker not in load_tradable():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Titre hors de l'univers éligible PEA")
-    quote = get_provider().last_price(ticker)
-    if quote is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Cours indisponible")
-    price, price_date = quote
+    if on is not None:
+        price, price_date = price_on(ticker, on)
+    else:
+        quote = get_provider().last_price(ticker)
+        if quote is None:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Cours indisponible")
+        price, price_date = quote
     pf = get_portfolio(db, user)
     gross = price * quantity
     fee = round(default_fees().fee(gross), 2)
@@ -80,6 +98,8 @@ def place_order(db: Session, user: User, ticker: str, side: str, quantity: int,
             total = pos.avg_cost * pos.quantity + gross + fee
             pos.quantity += quantity
             pos.avg_cost = total / pos.quantity
+            if pos.opened_on and price_date < pos.opened_on:  # achat antérieur : la position date de là
+                pos.opened_on = price_date
     else:
         if pos is None or pos.quantity < quantity:  # pas de vente à découvert sur un PEA
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Quantité détenue insuffisante")
@@ -91,6 +111,8 @@ def place_order(db: Session, user: User, ticker: str, side: str, quantity: int,
 
     trade = Trade(ticker=ticker, side=side, quantity=quantity, price=round(price, 4),
                   fee=fee, realized_pnl=realized)
+    if on is not None:  # heure de clôture d'Euronext (17 h 30 à Paris)
+        trade.executed_at = datetime.combine(date.fromisoformat(price_date), time(16, 30), UTC)
     pf.trades.append(trade)
     db.commit()
     return trade
