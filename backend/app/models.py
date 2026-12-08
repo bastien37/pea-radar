@@ -116,7 +116,7 @@ class Alert(Base):
     __tablename__ = "alerts"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(16))  # entrée|stop|objectif|échéance|auto
+    kind: Mapped[str] = mapped_column(String(16))  # entrée|stop|objectif|échéance|raison|secteur|auto
     ticker: Mapped[str] = mapped_column(String(16))
     message: Mapped[str] = mapped_column(String(300))
     read: Mapped[bool] = mapped_column(Boolean, default=False)

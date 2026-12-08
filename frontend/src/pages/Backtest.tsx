@@ -9,12 +9,13 @@ const COLORS = ["#3ecf8e", "#9cb4e8", "#f5a524"];
 const DEFAULTS: BacktestParams = {
   years: 10, positions: 5, holding_days: 40, stop_atr: 2, min_score: 60,
   rebalance_days: 5, max_per_sector: 2, market_filter: true,
+  take_profit_pct: 0, trailing_stop: false, compare_exits: true,
 };
 const FIELDS: [keyof BacktestParams, string, number, number, number][] = [
   ["years", "Années", 1, 15, 1], ["positions", "Lignes max.", 1, 20, 1],
   ["holding_days", "Détention (séances)", 5, 250, 5], ["stop_atr", "Stop (× ATR)", 0.5, 10, 0.5],
   ["min_score", "Score minimal", 0, 100, 5], ["rebalance_days", "Revue (séances)", 1, 60, 1],
-  ["max_per_sector", "Max par secteur", 1, 20, 1],
+  ["max_per_sector", "Max par secteur", 1, 20, 1], ["take_profit_pct", "Objectif de gain (%, 0 = aucun)", 0, 200, 5],
 ];
 
 function Trades({ title, rows }: { title: string; rows: BtTrade[] }) {
@@ -97,6 +98,16 @@ export default function Backtest() {
                  onChange={(e) => setParams({ ...params, market_filter: e.target.checked })} />
           Filtre de marché
         </label>
+        <label className="check" title="Le stop remonte chaque soir à N × ATR sous la clôture et remplace l'échéance">
+          <input type="checkbox" checked={params.trailing_stop}
+                 onChange={(e) => setParams({ ...params, trailing_stop: e.target.checked })} />
+          Stop suiveur
+        </label>
+        <label className="check" title="Rejoue aussi l'échéance seule, les objectifs +10/+20/+30 % et le stop suiveur">
+          <input type="checkbox" checked={params.compare_exits}
+                 onChange={(e) => setParams({ ...params, compare_exits: e.target.checked })} />
+          Comparer les sorties
+        </label>
         <button disabled={running}>{running ? "Calcul en cours…" : "Lancer le backtest"}</button>
       </form>
       {error && <p className="error">{error}</p>}
@@ -157,6 +168,30 @@ export default function Backtest() {
             <div className="card"><span className="muted small">Taux d'investissement</span>
               <strong>{fr(r.trades.exposure_pct)} %</strong><span className="muted small">du capital, en moyenne</span></div>
           </div>
+          {r.exits && r.exits.length > 0 && (
+            <>
+              <h2>Quand vendre ? Comparaison des règles de sortie</h2>
+              <p className="muted small">Mêmes règles d'achat ; seule la façon de sortir change. Ligne en gras : vos réglages.</p>
+              <div className="card scroll">
+                <table>
+                  <thead><tr><th>Sortie</th><th>Perf. annuelle</th><th>Total</th><th>Pire repli</th><th>Sharpe</th><th>Positions</th><th>Gagnantes</th><th>Résultat moyen</th><th>Durée moy.</th></tr></thead>
+                  <tbody>
+                    {r.exits.map((e) => (
+                      <tr key={e.label} style={e.current ? { fontWeight: 600 } : undefined}>
+                        <td>{e.label}</td>
+                        <td className={e.cagr_pct >= 0 ? "pos" : "neg"}>{pct(e.cagr_pct, 2)}</td>
+                        <td>{pct(e.total_return_pct)}</td><td className="neg">−{fr(e.max_drawdown_pct)} %</td>
+                        <td>{fr(e.sharpe)}</td><td>{e.count}</td>
+                        <td>{e.win_rate === null ? "—" : `${Math.round(e.win_rate * 100)} %`}</td>
+                        <td>{e.avg_pnl_pct === null ? "—" : pct(e.avg_pnl_pct, 2)}</td>
+                        <td>{e.avg_days === null ? "—" : `${fr(e.avg_days)} séances`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
           <h2>Par année</h2>
           <div className="card scroll">
             <table>

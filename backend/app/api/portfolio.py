@@ -19,11 +19,14 @@ class OrderIn(BaseModel):
     side: Literal["buy", "sell"]
     quantity: int = Field(gt=0, le=1_000_000)
     on: date | None = None  # achat déjà fait : date d'achat, au cours de clôture de ce jour-là
+    price: float | None = Field(default=None, gt=0, le=1_000_000)  # prix réellement payé, par titre
 
     @model_validator(mode="after")
     def _past_buy_only(self) -> "OrderIn":
         if self.on is not None and (self.side != "buy" or self.on > date.today()):
             raise ValueError("Seul un achat peut être antidaté, et pas dans le futur")
+        if self.price is not None and self.on is None:
+            raise ValueError("Le prix payé se saisit avec la date d'un achat déjà fait")
         return self
 
 
@@ -63,7 +66,7 @@ def view(user: User = Depends(get_current_user), db: Session = Depends(get_db)) 
 @router.post("/orders", status_code=status.HTTP_201_CREATED)
 def order(body: OrderIn, user: User = Depends(get_current_user),
           db: Session = Depends(get_db)) -> dict:
-    sim.place_order(db, user, body.ticker, body.side, body.quantity, on=body.on)
+    sim.place_order(db, user, body.ticker, body.side, body.quantity, on=body.on, paid=body.price)
     return sim.portfolio_view(db, user)
 
 

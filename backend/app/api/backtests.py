@@ -23,6 +23,9 @@ class BacktestIn(BaseModel):
     rebalance_days: int = Field(5, ge=1, le=60)
     max_per_sector: int = Field(2, ge=1, le=20)
     market_filter: bool = True
+    take_profit_pct: float = Field(0, ge=0, le=200)  # 0 = pas d'objectif de gain
+    trailing_stop: bool = False
+    compare_exits: bool = False
 
 
 class WalkForwardIn(BaseModel):

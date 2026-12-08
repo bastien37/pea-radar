@@ -210,6 +210,11 @@ optionnel), à parts égales ; sortie au stop (N × ATR) ou à l'échéance ; fr
 Le résultat est comparé à l'univers équipondéré et à l'ETF de référence : rendement annualisé, perte
 maximale, volatilité, Sharpe, détail par année.
 
+Sorties : objectif de gain optionnel (vente dès qu'il est touché en séance) et stop suiveur
+(remonté chaque soir à N × ATR sous la clôture, il remplace l'échéance). « Comparer les sorties »
+rejoue aussi échéance seule, objectifs +10/+20/+30 % et stop suiveur, pour voir laquelle rapporte
+le plus sur l'historique.
+
 Limites : biais du survivant réduit mais pas supprimé (voir « Univers daté »),
 fondamentaux et actualités non rejoués, exécution sans décalage de cours.
 
@@ -217,14 +222,18 @@ fondamentaux et actualités non rejoués, exécution sans décalage de cours.
 
 - **Portefeuille fictif** : 10 000 € par défaut (plafond 150 000 € comme un PEA), ordres au
   dernier cours de clôture, frais de 0,5 %, pas de vente à découvert. Un achat reprend le stop,
-  l'objectif et l'échéance de la dernière recommandation sur le titre.
+  l'objectif et l'échéance de la dernière recommandation sur le titre. Un achat déjà fait se
+  saisit avec sa date (cours de clôture de ce jour-là, ou prix réellement payé).
+- **Frais** : taux unique (`ORDER_FEE_RATE`) ou par paliers (`ORDER_FEE_TIERS`, par exemple
+  Crédit Agricole Invest Store Intégral : `500:0.0048,1000:0.0018` et `ORDER_FEE_RATE=0.0012`).
 - **Suivi automatique** (à activer dans l'écran Simulation) : après chaque scan, vend les
   positions arrivées au stop, à l'objectif ou à l'échéance, puis achète les meilleures
   opportunités à parts égales (`AUTO_FOLLOW_POSITIONS`).
 - **Scan quotidien** : `python -m app.daily_scan`, lancé par une tâche planifiée (cron), produit
   l'analyse commune puis applique alertes et suivi automatique à chaque compte validé.
 - **Alertes** : nouvelles entrées dans le top, positions au stop / à l'objectif / à l'échéance,
-  opérations du suivi automatique. Visibles dans l'application, et envoyées à l'adresse du compte
+  raison d'achat disparue (score sous `EXIT_SCORE`, 50 par défaut, ou sortie du top), secteur
+  au-delà de `MAX_SECTOR_PCT` % du portefeuille (40 par défaut), opérations du suivi automatique. Visibles dans l'application, et envoyées à l'adresse du compte
   si `SMTP_*` est renseigné (STARTTLS exigé). L'écran Compte indique la configuration détectée et
   envoie un e-mail de test. Une adresse Outlook, Hotmail ou Live ne peut pas servir d'expéditeur :
   Microsoft n'accepte plus l'authentification par mot de passe pour ces comptes.

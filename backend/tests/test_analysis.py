@@ -149,3 +149,22 @@ def test_backtest_accounting():
     import pandas as pd
     flat = pd.Series([100.0, 110.0, 99.0, 121.0])
     assert metrics(flat)["max_drawdown_pct"] == 10.0 and metrics(flat)["total_return_pct"] == 21.0
+
+
+def test_backtest_exit_rules_and_comparison():
+    from app.analysis.backtest import EXIT_VARIANTS, BacktestParams, run_backtest
+    p = SyntheticProvider()
+    u = dict(list(load_universe().items())[:30])
+    args = (p.history(list(u)), {t: s.sector for t, s in u.items()}, None, None)
+    tp = run_backtest(*args, BacktestParams(years=6, market_filter=False, take_profit_pct=10))
+    reasons = {t["reason"] for t in tp["trades"]["best"] + tp["trades"]["worst"]}
+    assert "objectif" in reasons
+    assert all(t["pnl_pct"] > 8.5 for t in tp["trades"]["best"] if t["reason"] == "objectif")  # +10 % moins frais
+    trail = run_backtest(*args, BacktestParams(years=6, market_filter=False, trailing_stop=True))
+    assert all(t["reason"] == "stop" for t in trail["trades"]["best"] + trail["trades"]["worst"])
+    both = run_backtest(*args, BacktestParams(years=6, market_filter=False, compare_exits=True))
+    assert [e["label"] for e in both["exits"]] == [v[0] for v in EXIT_VARIANTS]
+    current = next(e for e in both["exits"] if e["current"])
+    assert current["label"] == "Échéance seule"
+    assert current["total_return_pct"] == both["metrics"]["Stratégie"]["total_return_pct"]
+    assert both["exits"][1]["total_return_pct"] == tp["metrics"]["Stratégie"]["total_return_pct"]

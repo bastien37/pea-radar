@@ -1,4 +1,4 @@
-"""Après chaque scan : alertes (nouvelles entrées, stops, objectifs), suivi automatique, e-mail."""
+"""Après chaque scan : alertes (entrées, stops, objectifs, raison d'achat, secteur), suivi auto, e-mail."""
 
 import logging
 import math
@@ -126,7 +126,7 @@ def after_scan(scan_id: int) -> list[str]:
         users = db.scalars(select(User).where(User.approved.is_(True))).all()
         for user in users:
             try:
-                messages = _user_alerts(db, user, scan, entrants)
+                messages = _user_alerts(db, user, scan, entrants, before)
                 db.commit()
             except Exception:  # un portefeuille en erreur ne prive pas les autres de leurs alertes
                 db.rollback()
@@ -139,7 +139,33 @@ def after_scan(scan_id: int) -> list[str]:
     return all_messages
 
 
-def _user_alerts(db: Session, user: User, scan: Scan, entrants: list) -> list[str]:
+def _reason_alerts(db: Session, user: User, scan: Scan, before: set[str] | None,
+                   created: list[Alert]) -> None:
+    """Positions dont la raison d'achat a disparu, et secteur trop présent dans le portefeuille."""
+    s = get_settings()
+    rows = {r["ticker"]: r for r in scan.ranking or []}
+    top = {o.ticker for o in scan.opportunities}
+    for pos in sim.get_portfolio(db, user).positions:
+        row = rows.get(pos.ticker)  # absent : ETF, ou titre sans données ce jour-là
+        if row is None:
+            continue
+        if row["score"] < s.exit_score:
+            _add(db, user, "raison", pos.ticker,
+                 f"{row['name']} : score technique retombé à {row['score']:.0f} (seuil {s.exit_score:g}), "
+                 "la tendance qui justifiait l'achat s'est essoufflée", created)
+        elif before is not None and pos.ticker in before and pos.ticker not in top:
+            _add(db, user, "raison", pos.ticker,
+                 f"{row['name']} sort du top des opportunités (rang {row['rank']} sur {len(rows)})", created)
+    view = sim.portfolio_view(db, user)
+    for sec in view["sectors"]:
+        if sec["sector"] != "ETF" and sec["pct"] > s.max_sector_pct:
+            _add(db, user, "secteur", sec["sector"][:16],
+                 f"{sec['sector']} pèse {sec['pct']:.0f} % du portefeuille (seuil {s.max_sector_pct:g} %)",
+                 created)
+
+
+def _user_alerts(db: Session, user: User, scan: Scan, entrants: list,
+                 before: set[str] | None = None) -> list[str]:
     created: list[Alert] = []
     if len(entrants) > 5:  # top largement renouvelé : une alerte de synthèse suffit
         names = ", ".join(o.name for o in entrants[:5])
@@ -157,4 +183,5 @@ def _user_alerts(db: Session, user: User, scan: Scan, entrants: list) -> list[st
             if trigger:
                 _add(db, user, trigger, pos.ticker,
                      f"Votre position {pos.ticker} {TRIGGER_TEXT[trigger]}", created)
+        _reason_alerts(db, user, scan, before, created)
     return [a.message for a in created]

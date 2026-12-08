@@ -12,6 +12,7 @@ export default function Simulation() {
   const [ticker, setTicker] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [boughtOn, setBoughtOn] = useState("");  // vide = au dernier cours
+  const [paid, setPaid] = useState("");  // vide = cours de clôture du jour d'achat
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
@@ -35,10 +36,13 @@ export default function Simulation() {
     }).catch(() => undefined);
   }, [refresh]);
 
-  const order = async (side: "buy" | "sell", t = ticker, q = quantity, on?: string) => {
+  const order = async (side: "buy" | "sell", t = ticker, q = quantity, on?: string, price?: string) => {
     setError("");
     try {
-      await api.post("/portfolio/orders", { ticker: t, side, quantity: q, ...(on ? { on } : {}) });
+      await api.post("/portfolio/orders", {
+        ticker: t, side, quantity: q, ...(on ? { on } : {}),
+        ...(on && price ? { price: Number(price.replace(",", ".")) } : {}),
+      });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -116,7 +120,7 @@ export default function Simulation() {
         </label>
       </div>
 
-      <form className="card order" onSubmit={(e: FormEvent) => { e.preventDefault(); order("buy", ticker, quantity, boughtOn); }}>
+      <form className="card order" onSubmit={(e: FormEvent) => { e.preventDefault(); order("buy", ticker, quantity, boughtOn, paid); }}>
         <label>Titre
           <select value={ticker} onChange={(e) => setTicker(e.target.value)}>
             <optgroup label="Actions">
@@ -136,6 +140,13 @@ export default function Simulation() {
           <input type="date" value={boughtOn} max={new Date().toISOString().slice(0, 10)}
                  onChange={(e) => setBoughtOn(e.target.value)} />
         </label>
+        {boughtOn && (
+          <label title="Facultatif : prix réellement payé par titre, hors frais">
+            Prix payé (€)
+            <input inputMode="decimal" placeholder="clôture du jour" value={paid}
+                   onChange={(e) => setPaid(e.target.value)} />
+          </label>
+        )}
         <button>{boughtOn ? "Saisir l'achat" : "Acheter"}</button>
         <button type="button" className="ghost" disabled={!!boughtOn} onClick={() => order("sell")}>Vendre</button>
       </form>
@@ -171,6 +182,34 @@ export default function Simulation() {
           </div>
         );
       })}
+
+      {pf.sectors.length > 0 && (
+        <>
+          <h2>Répartition par secteur</h2>
+          <div className="card">
+            <ul className="bars">
+              {pf.sectors.map((sec) => {
+                const over = sec.sector !== "ETF" && sec.pct > pf.max_sector_pct;
+                return (
+                  <li key={sec.sector}>
+                    <span>{sec.sector}</span>
+                    <span className="bar"><span className={over ? "neg" : ""} style={{ width: `${Math.min(sec.pct, 100)}%` }} /></span>
+                    <span className={over ? "neg" : ""}>{pct(sec.pct, 1).replace("+", "")} · {eur(sec.value)}</span>
+                  </li>
+                );
+              })}
+              <li className="muted small">
+                <span>Liquidités</span><span />
+                <span>{pct(pf.total_value ? (pf.cash / pf.total_value) * 100 : 0, 1).replace("+", "")}</span>
+              </li>
+            </ul>
+            <p className="muted small">
+              Part de la valeur totale du portefeuille. Au-delà de {pf.max_sector_pct} % sur un même secteur
+              (hors ETF), une alerte est émise après le scan.
+            </p>
+          </div>
+        </>
+      )}
 
       <h2>Pertinence des recommandations</h2>
       <p className="muted small">

@@ -360,6 +360,17 @@ def test_fee_model():
     assert FeeModel(0.005).label() == "0,5 %" and FeeModel(0, fixed=2).label() == "2 € fixes"
 
 
+def test_tiered_fees_like_invest_store_integral(monkeypatch):
+    from app.config import get_settings
+    from app.fees import default_fees
+    monkeypatch.setattr(get_settings(), "order_fee_tiers", "1000:0.0018, 500:0.0048")
+    monkeypatch.setattr(get_settings(), "order_fee_rate", 0.0012)
+    f = default_fees()
+    assert f.fee(400) == 400 * 0.0048 and f.fee(500) == 2.4 and f.fee(800) == 800 * 0.0018
+    assert f.fee(2000) == 2.4  # 0,12 % au-delà de 1 000 €, sur tout l'ordre
+    assert f.label() == "0,48 % jusqu'à 500 €, 0,18 % jusqu'à 1000 €, 0,12 % au-delà"
+
+
 def test_minimum_fee_hurts_small_orders():
     from app.fees import FeeModel
     from app.services.etf import simulate_plan
@@ -569,5 +580,31 @@ def test_backdated_buy_uses_that_day_close(auth_client):
     assert trades[0]["quantity"] == 1 and trades[1]["quantity"] == 2  # classés par date d'exécution
     bad = [{**order, "side": "sell"}, {**order, "on": (date.today() + timedelta(days=1)).isoformat()}]
     assert all(auth_client.post("/api/portfolio/orders", json=b).status_code == 422 for b in bad)
+    paid = {**order, "quantity": 3, "price": 12.34}
+    auth_client.post("/api/portfolio/orders", json=paid)
+    assert next(t for t in auth_client.get("/api/portfolio/trades").json() if t["quantity"] == 3)["price"] == 12.34
+    no_date = {"ticker": "AIR.PA", "side": "buy", "quantity": 1, "price": 10}
+    assert auth_client.post("/api/portfolio/orders", json=no_date).status_code == 422
     too_old = {**order, "on": "1990-01-02"}
     assert auth_client.post("/api/portfolio/orders", json=too_old).status_code == 400
+
+
+def test_reason_gone_and_sector_alerts(auth_client):
+    daily_scan()
+    top = auth_client.get("/api/scans/latest").json()["result"]["opportunities"][0]
+    pf = auth_client.get("/api/portfolio").json()
+    qty = int(pf["cash"] * 0.6 // top["price"])  # 60 % du portefeuille dans un seul secteur
+    auth_client.post("/api/portfolio/orders", json={"ticker": top["ticker"], "side": "buy", "quantity": qty})
+    pf = auth_client.get("/api/portfolio").json()
+    assert pf["sectors"][0]["sector"] == top["sector"] and 55 < pf["sectors"][0]["pct"] < 65
+    with SessionLocal() as db:
+        scan = db.scalar(select(Scan).order_by(Scan.id.desc()))
+        scan.ranking = [{**r, "score": 20.0} if r["ticker"] == top["ticker"] else r for r in scan.ranking]
+        p = db.scalar(select(Position))
+        p.stop_loss = p.target_price = p.holding_days = None  # aucun déclencheur classique
+        db.commit()
+        scan_id = scan.id
+    msgs = after_scan(scan_id)
+    assert any("score technique retombé à 20" in m for m in msgs)
+    assert any(f"{top['sector']} pèse" in m for m in msgs)
+    assert after_scan(scan_id) == []  # pas de doublon tant que non lues

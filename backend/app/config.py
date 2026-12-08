@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     # laisser false et appeler « python -m app.daily_scan --si-necessaire » par une tâche planifiée.
     auto_scan: bool = False
     auto_follow_positions: int = Field(default=5, ge=1, le=20)
+    # Alertes du portefeuille (hors suivi automatique)
+    exit_score: float = Field(default=50, ge=0, le=100)  # score technique sous lequel l'achat ne tient plus
+    max_sector_pct: float = Field(default=40, gt=0, le=100)  # part maximale d'un secteur dans le portefeuille
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
@@ -83,6 +86,9 @@ class Settings(BaseSettings):
     order_fee_rate: float = Field(default=0.005, ge=0, le=0.05)  # 0,5 % par ordre
     order_fee_min: float = Field(default=0.0, ge=0, le=50)  # minimum par ordre, en euros
     order_fee_fixed: float = Field(default=0.0, ge=0, le=50)  # forfait par ordre, en euros
+    # Paliers « montant max:taux » ; au-delà du dernier, ORDER_FEE_RATE.
+    # Invest Store Intégral : ORDER_FEE_TIERS=500:0.0048,1000:0.0018 et ORDER_FEE_RATE=0.0012
+    order_fee_tiers: str = Field(default="", pattern=r"^(\s*\d+(\.\d+)?:0?\.\d+\s*,?)*$")
 
     @field_validator("secret_key", "openrouter_api_key", "smtp_password", mode="before")
     @classmethod

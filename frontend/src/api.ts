@@ -143,6 +143,7 @@ export interface Portfolio {
   performance_pct: number; realized_pnl: number; fees_paid: number; fee_rate: number; fee_label: string;
   auto_follow: boolean; auto_follow_positions: number; tax: Tax;
   positions: Position[];
+  sectors: { sector: string; value: number; pct: number }[]; max_sector_pct: number;
 }
 
 export interface Trade {
@@ -186,6 +187,12 @@ export interface BtTrade { ticker: string; entry: string; exit: string; days: nu
 export interface BacktestParams {
   years: number; positions: number; holding_days: number; stop_atr: number; min_score: number;
   rebalance_days: number; max_per_sector: number; market_filter: boolean;
+  take_profit_pct: number; trailing_stop: boolean; compare_exits: boolean;
+}
+
+export interface ExitVariant extends Metrics {
+  label: string; current: boolean; count: number; win_rate: number | null;
+  avg_pnl_pct: number | null; avg_days: number | null;
 }
 
 export interface BacktestResult {
@@ -195,6 +202,7 @@ export interface BacktestResult {
     count: number; exposure_pct: number; win_rate: number | null; avg_pnl_pct: number | null;
     avg_days: number | null; stopped_pct: number | null; best: BtTrade[]; worst: BtTrade[];
   };
+  exits?: ExitVariant[];
   yearly: ({ year: number } & Record<string, number>)[];
   curve: ({ date: string } & Record<string, number | string>)[];
   notes: string[];

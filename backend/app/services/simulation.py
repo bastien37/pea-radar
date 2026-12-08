@@ -69,12 +69,13 @@ def price_on(ticker: str, day: date) -> tuple[float, str]:
 
 
 def place_order(db: Session, user: User, ticker: str, side: str, quantity: int,
-                plan: dict | None = None, on: date | None = None) -> Trade:
-    """Ordre au dernier cours, ou achat antérieur (on) au cours de clôture de ce jour-là."""
+                plan: dict | None = None, on: date | None = None, paid: float | None = None) -> Trade:
+    """Ordre au dernier cours, ou achat antérieur (on) au prix payé, sinon à la clôture de ce jour-là."""
     if ticker not in load_tradable():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Titre hors de l'univers éligible PEA")
     if on is not None:
         price, price_date = price_on(ticker, on)
+        price = paid or price
     else:
         quote = get_provider().last_price(ticker)
         if quote is None:
@@ -174,6 +175,11 @@ def portfolio_view(db: Session, user: User) -> dict:
             "target_price": p.target_price, "trigger": st["trigger"],
         })
     total = pf.cash + invested
+    sectors: dict[str, float] = {}
+    for pos in positions:
+        stock = tradable.get(pos["ticker"])
+        name = "ETF" if pos["is_etf"] else stock.sector if stock else "Autre"
+        sectors[name] = sectors.get(name, 0.0) + pos["value"]
     return {
         "initial_cash": pf.initial_cash, "cash": round(pf.cash, 2),
         "invested": round(invested, 2), "total_value": round(total, 2),
@@ -184,5 +190,8 @@ def portfolio_view(db: Session, user: User) -> dict:
         "auto_follow": pf.auto_follow,
         "auto_follow_positions": get_settings().auto_follow_positions,
         "tax": tax_view(pf, total),
+        "sectors": [{"sector": k, "value": round(v, 2), "pct": round(v / total * 100, 1) if total else 0.0}
+                    for k, v in sorted(sectors.items(), key=lambda kv: -kv[1])],
+        "max_sector_pct": get_settings().max_sector_pct,
         "positions": positions,
     }
