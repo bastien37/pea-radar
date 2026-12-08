@@ -118,7 +118,7 @@ def _reason_alerts(db: Session, user: User, scan: Scan, before: set[str] | None,
     for sec in view["sectors"]:
         if sec["sector"] != "ETF" and sec["pct"] > s.max_sector_pct:
             _add(db, user, "secteur", sec["sector"][:16],
-                 f"{sec['sector']} pèse {sec['pct']:.0f} % du portefeuille (seuil {s.max_sector_pct:g} %)",
+                 f"{sec['sector']} pèse {sec['pct']:.0f} % du montant investi (seuil {s.max_sector_pct:g} %)",
                  created)
 
 

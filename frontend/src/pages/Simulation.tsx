@@ -76,9 +76,7 @@ export default function Simulation() {
   if (!pf) return <p className="muted">{error || "Chargement…"}</p>;
   const sum = track?.summary;
 
-  const slices = pf ? [...pf.sectors, ...(pf.cash > 0 ? [{
-    sector: "Liquidités", value: pf.cash, pct: pf.total_value ? (pf.cash / pf.total_value) * 100 : 0,
-  }] : [])] : [];
+  const slices = pf?.sectors ?? [];
 
   return (
     <>
@@ -181,7 +179,7 @@ export default function Simulation() {
         );
       })}
 
-      {slices.length > 1 && (
+      {slices.length > 0 && (
         <>
           <h2>Répartition par secteur</h2>
           <div className="card">
@@ -190,17 +188,17 @@ export default function Simulation() {
                 <PieChart>
                   <Pie data={slices} dataKey="value" nameKey="sector" innerRadius="45%" outerRadius="85%"
                        paddingAngle={1} stroke="none" isAnimationActive={false}>
-                    {slices.map((sl, i) => <Cell key={sl.sector} fill={sl.sector === "Liquidités" ? "var(--line)" : PIE_COLORS[i % PIE_COLORS.length]} />)}
+                    {slices.map((sl, i) => <Cell key={sl.sector} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
                   </Pie>
                   <Tooltip formatter={(v) => eur(Number(v))} />
                 </PieChart>
               </ResponsiveContainer>
               <ul className="legend">
                 {slices.map((sl, i) => {
-                  const over = sl.sector !== "ETF" && sl.sector !== "Liquidités" && sl.pct > pf.max_sector_pct;
+                  const over = sl.sector !== "ETF" && sl.pct > pf.max_sector_pct;
                   return (
                     <li key={sl.sector} className={over ? "neg" : ""}>
-                      <span className="dot" style={{ background: sl.sector === "Liquidités" ? "var(--line)" : PIE_COLORS[i % PIE_COLORS.length] }} />
+                      <span className="dot" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
                       {sl.sector} — {pct(sl.pct, 1).replace("+", "")} · {eur(sl.value)}{over && " (au-delà du seuil)"}
                     </li>
                   );
@@ -208,7 +206,7 @@ export default function Simulation() {
               </ul>
             </div>
             <p className="muted small">
-              Part de la valeur totale du portefeuille. Au-delà de {pf.max_sector_pct} % sur un même secteur
+              Part du montant investi, hors liquidités. Au-delà de {pf.max_sector_pct} % sur un même secteur
               (hors ETF), une alerte est émise après le scan.
             </p>
           </div>

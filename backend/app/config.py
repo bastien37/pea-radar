@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     auto_scan: bool = False
     # Alertes du portefeuille
     exit_score: float = Field(default=50, ge=0, le=100)  # score technique sous lequel l'achat ne tient plus
-    max_sector_pct: float = Field(default=40, gt=0, le=100)  # part maximale d'un secteur dans le portefeuille
+    max_sector_pct: float = Field(default=40, gt=0, le=100)  # part max. d'un secteur dans le montant investi
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""

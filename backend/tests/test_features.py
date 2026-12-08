@@ -579,7 +579,7 @@ def test_reason_gone_and_sector_alerts(auth_client):
     qty = int(pf["cash"] * 0.6 // top["price"])  # 60 % du portefeuille dans un seul secteur
     auth_client.post("/api/portfolio/orders", json={"ticker": top["ticker"], "side": "buy", "quantity": qty})
     pf = auth_client.get("/api/portfolio").json()
-    assert pf["sectors"][0]["sector"] == top["sector"] and 55 < pf["sectors"][0]["pct"] < 65
+    assert pf["sectors"] == [{"sector": top["sector"], "value": pf["invested"], "pct": 100.0}]  # hors liquidités
     with SessionLocal() as db:
         scan = db.scalar(select(Scan).order_by(Scan.id.desc()))
         scan.ranking = [{**r, "score": 20.0} if r["ticker"] == top["ticker"] else r for r in scan.ranking]
