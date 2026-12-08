@@ -207,7 +207,7 @@ export default function Simulation() {
             </div>
             <p className="muted small">
               Part du montant investi, hors liquidités. Au-delà de {pf.max_sector_pct} % sur un même secteur
-              (hors ETF), une alerte est émise après le scan.
+              (hors ETF), une alerte est émise après le scan, à partir de 3 actions détenues.
             </p>
           </div>
         </>

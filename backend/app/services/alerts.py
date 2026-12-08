@@ -16,6 +16,7 @@ from app.models import Alert, Scan, User
 from app.services import simulation as sim
 
 log = logging.getLogger(__name__)
+MIN_LINES_FOR_SECTOR = 3
 TRIGGER_TEXT = {
     "stop": "a touché son stop de protection",
     "objectif": "a atteint son objectif de gain",
@@ -115,6 +116,8 @@ def _reason_alerts(db: Session, user: User, scan: Scan, before: set[str] | None,
             _add(db, user, "raison", pos.ticker,
                  f"{row['name']} sort du top des opportunités (rang {row['rank']} sur {len(rows)})", created)
     view = sim.portfolio_view(db, user)
+    if sum(not p["is_etf"] for p in view["positions"]) < MIN_LINES_FOR_SECTOR:
+        return  # avec une ou deux actions, un secteur dépasse forcément le seuil : alerte inutile
     for sec in view["sectors"]:
         if sec["sector"] != "ETF" and sec["pct"] > s.max_sector_pct:
             _add(db, user, "secteur", sec["sector"][:16],

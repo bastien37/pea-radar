@@ -188,7 +188,7 @@ def portfolio_view(db: Session, user: User) -> dict:
         "fees_paid": round(sum(t.fee for t in pf.trades), 2),
         "fee_rate": get_settings().order_fee_rate, "fee_label": default_fees().label(),
         "tax": tax_view(pf, total),
-        "sectors": [{"sector": k, "value": round(v, 2), "pct": round(v / invested * 100, 1)}  # hors liquidités
+        "sectors": [{"sector": k, "value": round(v, 2), "pct": round(v / invested * 100, 1)}  # hors cash
                     for k, v in sorted(sectors.items(), key=lambda kv: -kv[1]) if invested],
         "max_sector_pct": get_settings().max_sector_pct,
         "positions": positions,

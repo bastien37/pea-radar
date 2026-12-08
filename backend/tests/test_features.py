@@ -576,10 +576,14 @@ def test_reason_gone_and_sector_alerts(auth_client):
     daily_scan()
     top = auth_client.get("/api/scans/latest").json()["result"]["opportunities"][0]
     pf = auth_client.get("/api/portfolio").json()
-    qty = int(pf["cash"] * 0.6 // top["price"])  # 60 % du portefeuille dans un seul secteur
+    qty = int(pf["cash"] * 0.6 // top["price"])  # l'essentiel du montant investi dans un seul secteur
     auth_client.post("/api/portfolio/orders", json={"ticker": top["ticker"], "side": "buy", "quantity": qty})
     pf = auth_client.get("/api/portfolio").json()
     assert pf["sectors"] == [{"sector": top["sector"], "value": pf["invested"], "pct": 100.0}]  # hors liquidités
+    others = [s for s in auth_client.get("/api/stocks").json() if not s["is_etf"]
+              and s["ticker"] != top["ticker"]][:2]
+    for s in others:  # 3 lignes : l'alerte secteur devient pertinente
+        auth_client.post("/api/portfolio/orders", json={"ticker": s["ticker"], "side": "buy", "quantity": 1})
     with SessionLocal() as db:
         scan = db.scalar(select(Scan).order_by(Scan.id.desc()))
         scan.ranking = [{**r, "score": 20.0} if r["ticker"] == top["ticker"] else r for r in scan.ranking]

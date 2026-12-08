@@ -231,7 +231,8 @@ fondamentaux et actualités non rejoués, exécution sans décalage de cours.
   l'analyse commune puis envoie les alertes à chaque compte validé.
 - **Alertes** : nouvelles entrées dans le top, positions au stop / à l'objectif / à l'échéance,
   raison d'achat disparue (score sous `EXIT_SCORE`, 50 par défaut, ou sortie du top), secteur
-  au-delà de `MAX_SECTOR_PCT` % du montant investi (40 par défaut). Visibles dans l'application, et envoyées à l'adresse du compte
+  au-delà de `MAX_SECTOR_PCT` % du montant investi
+  (à partir de 3 actions détenues) (40 par défaut). Visibles dans l'application, et envoyées à l'adresse du compte
   si `SMTP_*` est renseigné (STARTTLS exigé). L'écran Compte indique la configuration détectée et
   envoie un e-mail de test. Une adresse Outlook, Hotmail ou Live ne peut pas servir d'expéditeur :
   Microsoft n'accepte plus l'authentification par mot de passe pour ces comptes.
