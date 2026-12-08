@@ -1,8 +1,11 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { api, eur, pct, type Portfolio, type Track, type Trade } from "../api";
 import Tuto from "../Tuto";
 import PredictionQuality from "./PredictionQuality";
+
+const PIE_COLORS = ["#5266eb", "#3ecf8e", "#f5a524", "#9cb4e8", "#f0616d", "#b07cf0", "#2bb5c8", "#e98ac0", "#8fbf4a", "#d9925a"];
 
 export default function Simulation() {
   const [pf, setPf] = useState<Portfolio | null>(null);
@@ -49,7 +52,7 @@ export default function Simulation() {
     refresh();
   };
 
-  const saveSettings = async (body: { auto_follow?: boolean; pea_opened_on?: string }) => {
+  const saveSettings = async (body: { pea_opened_on: string }) => {
     setError("");
     try {
       setPf(await api.post<Portfolio>("/portfolio/settings", body));
@@ -72,6 +75,10 @@ export default function Simulation() {
 
   if (!pf) return <p className="muted">{error || "Chargement…"}</p>;
   const sum = track?.summary;
+
+  const slices = pf ? [...pf.sectors, ...(pf.cash > 0 ? [{
+    sector: "Liquidités", value: pf.cash, pct: pf.total_value ? (pf.cash / pf.total_value) * 100 : 0,
+  }] : [])] : [];
 
   return (
     <>
@@ -105,15 +112,6 @@ export default function Simulation() {
       </div>
 
       <div className="card settings">
-        <label className="check">
-          <input type="checkbox" checked={pf.auto_follow} onChange={(e) => saveSettings({ auto_follow: e.target.checked })} />
-          <span>
-            <strong>Suivi automatique</strong>
-            <span className="muted small"> — à chaque scan, vend les positions arrivées au stop, à l'objectif ou à l'échéance,
-              puis achète les actions les mieux classées ({pf.auto_follow_positions} lignes à parts égales).
-              À utiliser pour observer : le backtest n'a pas validé cette stratégie.</span>
-          </span>
-        </label>
         <label>Ouverture du PEA
           <input type="date" value={pf.tax.pea_opened_on} max={new Date().toISOString().slice(0, 10)}
                  onChange={(e) => e.target.value && saveSettings({ pea_opened_on: e.target.value })} />
@@ -183,26 +181,32 @@ export default function Simulation() {
         );
       })}
 
-      {pf.sectors.length > 0 && (
+      {slices.length > 1 && (
         <>
           <h2>Répartition par secteur</h2>
           <div className="card">
-            <ul className="bars">
-              {pf.sectors.map((sec) => {
-                const over = sec.sector !== "ETF" && sec.pct > pf.max_sector_pct;
-                return (
-                  <li key={sec.sector}>
-                    <span>{sec.sector}</span>
-                    <span className="bar"><span className={over ? "neg" : ""} style={{ width: `${Math.min(sec.pct, 100)}%` }} /></span>
-                    <span className={over ? "neg" : ""}>{pct(sec.pct, 1).replace("+", "")} · {eur(sec.value)}</span>
-                  </li>
-                );
-              })}
-              <li className="muted small">
-                <span>Liquidités</span><span />
-                <span>{pct(pf.total_value ? (pf.cash / pf.total_value) * 100 : 0, 1).replace("+", "")}</span>
-              </li>
-            </ul>
+            <div className="sector-pie">
+              <ResponsiveContainer width="100%" height={260}>
+                <PieChart>
+                  <Pie data={slices} dataKey="value" nameKey="sector" innerRadius="45%" outerRadius="85%"
+                       paddingAngle={1} stroke="none" isAnimationActive={false}>
+                    {slices.map((sl, i) => <Cell key={sl.sector} fill={sl.sector === "Liquidités" ? "var(--line)" : PIE_COLORS[i % PIE_COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip formatter={(v) => eur(Number(v))} />
+                </PieChart>
+              </ResponsiveContainer>
+              <ul className="legend">
+                {slices.map((sl, i) => {
+                  const over = sl.sector !== "ETF" && sl.sector !== "Liquidités" && sl.pct > pf.max_sector_pct;
+                  return (
+                    <li key={sl.sector} className={over ? "neg" : ""}>
+                      <span className="dot" style={{ background: sl.sector === "Liquidités" ? "var(--line)" : PIE_COLORS[i % PIE_COLORS.length] }} />
+                      {sl.sector} — {pct(sl.pct, 1).replace("+", "")} · {eur(sl.value)}{over && " (au-delà du seuil)"}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
             <p className="muted small">
               Part de la valeur totale du portefeuille. Au-delà de {pf.max_sector_pct} % sur un même secteur
               (hors ETF), une alerte est émise après le scan.

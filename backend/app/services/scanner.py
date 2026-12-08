@@ -1,7 +1,7 @@
 """Scan de l'univers.
 
 cours → indicateurs → score technique → présélection → fondamentaux → score global
-→ plafond par secteur → top N → actualités analysées par IA → alertes et suivi auto.
+→ plafond par secteur → top N → actualités analysées par IA → alertes.
 """
 
 import logging
@@ -336,7 +336,7 @@ def run_scan(scan_id: int) -> None:
         _set(scan_id, status="failed", error=str(exc)[:500], finished_at=utcnow())
         return
 
-    try:  # alertes et suivi automatique : un échec ici n'invalide pas le scan
+    try:  # alertes : un échec ici n'invalide pas le scan
         from app.services.alerts import after_scan
 
         after_scan(scan_id)

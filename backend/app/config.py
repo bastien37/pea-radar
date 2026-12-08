@@ -56,8 +56,7 @@ class Settings(BaseSettings):
     # (jour de bourse, après l'ouverture, au plus un réussi par jour). Sur un serveur hébergé,
     # laisser false et appeler « python -m app.daily_scan --si-necessaire » par une tâche planifiée.
     auto_scan: bool = False
-    auto_follow_positions: int = Field(default=5, ge=1, le=20)
-    # Alertes du portefeuille (hors suivi automatique)
+    # Alertes du portefeuille
     exit_score: float = Field(default=50, ge=0, le=100)  # score technique sous lequel l'achat ne tient plus
     max_sector_pct: float = Field(default=40, gt=0, le=100)  # part maximale d'un secteur dans le portefeuille
     smtp_host: str = ""

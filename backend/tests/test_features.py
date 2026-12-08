@@ -1,4 +1,4 @@
-"""Migrations, cours en base, alertes, suivi automatique, planificateur, fiscalité, backtest."""
+"""Migrations, cours en base, alertes, planificateur, fiscalité, backtest."""
 
 from datetime import date, datetime, timedelta
 
@@ -9,7 +9,7 @@ from app.config import get_settings
 from app.daily_scan import daily_scan
 from app.db import Base, SessionLocal, engine
 from app.market.provider import StoredProvider, SyntheticProvider, get_provider
-from app.models import Alert, Position, Scan, User
+from app.models import Position, Scan, User
 from app.services import simulation as sim
 from app.services.alerts import after_scan
 from tests.conftest import CREDS
@@ -130,38 +130,6 @@ def test_manual_buy_inherits_plan_and_triggers_alert(auth_client):
     assert alerts[0]["kind"] == "échéance" and alerts[0]["read"] is False
     assert auth_client.post("/api/alerts/read").status_code == 204
     assert auth_client.get("/api/alerts").json()[0]["read"] is True
-
-
-def test_auto_follow_buys_top_and_sells_triggered(auth_client, monkeypatch):
-    assert auth_client.post("/api/portfolio/settings", json={"auto_follow": True}).json()["auto_follow"]
-    monkeypatch.setattr("app.services.scanner.market_regime",
-                        lambda _: {"favorable": True, "index": "CAC 40"})
-    daily_scan()
-    pf = auth_client.get("/api/portfolio").json()
-    n = get_settings().auto_follow_positions
-    assert len(pf["positions"]) == n and pf["cash"] >= 0
-    assert all(abs(p["value"] - 2000) < 2000 * 0.2 + p["price"] for p in pf["positions"])
-    sold = pf["positions"][0]["ticker"]
-    with SessionLocal() as db:
-        p = db.scalar(select(Position).where(Position.ticker == sold))
-        p.opened_on, p.holding_days = "2020-01-01", 10
-        db.commit()
-        scan_id = db.scalar(select(Scan.id).order_by(Scan.id.desc()))
-        msgs = after_scan(scan_id)
-        kinds = set(db.scalars(select(Alert.kind)))
-    assert any("vente de" in m and sold in m for m in msgs) and kinds == {"auto"}
-    trades = auth_client.get("/api/portfolio/trades").json()
-    assert trades[0]["side"] in ("buy", "sell") and any(t["side"] == "sell" for t in trades)
-
-
-def test_auto_follow_does_not_buy_in_bear_market(auth_client, monkeypatch):
-    auth_client.post("/api/portfolio/settings", json={"auto_follow": True})
-    monkeypatch.setattr("app.services.scanner.market_regime",
-                        lambda _: {"favorable": False, "index": "CAC 40"})
-    daily_scan()
-    assert auth_client.get("/api/portfolio").json()["positions"] == []
-    opps = auth_client.get("/api/scans/latest").json()["result"]["opportunities"]
-    assert all(o["details"]["market_unfavorable"] for o in opps)
 
 
 def test_email_needs_configuration_and_uses_starttls(monkeypatch):
@@ -587,6 +555,21 @@ def test_backdated_buy_uses_that_day_close(auth_client):
     assert auth_client.post("/api/portfolio/orders", json=no_date).status_code == 422
     too_old = {**order, "on": "1990-01-02"}
     assert auth_client.post("/api/portfolio/orders", json=too_old).status_code == 400
+
+
+def test_scan_never_trades_even_with_old_auto_follow_flag(auth_client, monkeypatch):
+    from app.models import Portfolio
+    auth_client.get("/api/portfolio")
+    with SessionLocal() as db:  # ancien réglage resté en base
+        db.scalar(select(Portfolio)).auto_follow = True
+        db.commit()
+    monkeypatch.setattr("app.services.scanner.market_regime",
+                        lambda _: {"favorable": False, "index": "CAC 40"})
+    daily_scan()
+    assert auth_client.get("/api/portfolio").json()["positions"] == []
+    assert auth_client.get("/api/portfolio/trades").json() == []
+    opps = auth_client.get("/api/scans/latest").json()["result"]["opportunities"]
+    assert all(o["details"]["market_unfavorable"] for o in opps)
 
 
 def test_reason_gone_and_sector_alerts(auth_client):

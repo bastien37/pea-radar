@@ -27,7 +27,7 @@ describe("Tuto", () => {
   });
 
   it("couvre les écrans simulation, ETF et backtest", () => {
-    for (const [topic, term] of [["simulation", "Suivi automatique"], ["etf", "Mode objectif"], ["backtest", "Ratio de Sharpe"]] as const) {
+    for (const [topic, term] of [["simulation", "Date d'achat"], ["etf", "Mode objectif"], ["backtest", "Ratio de Sharpe"]] as const) {
       render(<Tuto topic={topic} />);
       expect(screen.getByText(term)).toBeTruthy();
       cleanup();

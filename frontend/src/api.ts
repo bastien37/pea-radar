@@ -141,7 +141,7 @@ export interface Tax {
 export interface Portfolio {
   initial_cash: number; cash: number; invested: number; total_value: number;
   performance_pct: number; realized_pnl: number; fees_paid: number; fee_rate: number; fee_label: string;
-  auto_follow: boolean; auto_follow_positions: number; tax: Tax;
+  tax: Tax;
   positions: Position[];
   sectors: { sector: string; value: number; pct: number }[]; max_sector_pct: number;
 }

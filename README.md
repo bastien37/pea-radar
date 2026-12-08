@@ -68,7 +68,7 @@ backend/   FastAPI, SQLAlchemy, Alembic, environnement uv
   app/analysis/   indicators.py, scoring.py (score, risque, estimation), backtest.py
   app/market/     provider.py (sources de cours, repli, stockage), fundamentals.py
   app/news/       flux RSS Google Actualités + analyse OpenRouter
-  app/services/   scanner, simulation, alerts (alertes + suivi auto), backtester
+  app/services/   scanner, simulation, alerts (alertes, jamais d'ordre), backtester
   app/data/       sbf120.csv (France) et eurozone.csv (zone euro) : univers, secteurs, pays,
                   éligibilité ; etfs.csv (ETF éligibles)
   migrations/     migrations Alembic
@@ -132,10 +132,9 @@ dette / fonds propres et ROE donnent un score fondamental 0–100. Le score glob
 **Diversification** : le top 20 (`TOP_N`) est plafonné à 4 titres par secteur (`MAX_PER_SECTOR`).
 
 **Filtre de marché** : quand l'Euro Stoxx 50 est sous sa moyenne 200 séances, un bandeau le signale,
-le risque de chaque titre monte d'un cran et le suivi automatique n'achète plus.
+et le risque de chaque titre monte d'un cran.
 
-**Dates de résultats** : une publication dans les 10 jours est signalée sur la carte, et le
-suivi automatique n'achète pas le titre.
+**Dates de résultats** : une publication dans les 10 jours est signalée sur la carte.
 
 **Évolution passée et horizon observé** (affichés sur les cartes, sans valeur de prévision : voir
 le résultat du backtest) : le score est recalculé pour chaque jour de l'historique. On
@@ -226,14 +225,13 @@ fondamentaux et actualités non rejoués, exécution sans décalage de cours.
   saisit avec sa date (cours de clôture de ce jour-là, ou prix réellement payé).
 - **Frais** : taux unique (`ORDER_FEE_RATE`) ou par paliers (`ORDER_FEE_TIERS`, par exemple
   Crédit Agricole Invest Store Intégral : `500:0.0048,1000:0.0018` et `ORDER_FEE_RATE=0.0012`).
-- **Suivi automatique** (à activer dans l'écran Simulation) : après chaque scan, vend les
-  positions arrivées au stop, à l'objectif ou à l'échéance, puis achète les meilleures
-  opportunités à parts égales (`AUTO_FOLLOW_POSITIONS`).
+- **Aucun ordre automatique** : l'appli n'achète ni ne vend jamais d'elle-même ; elle signale
+  (alertes), l'utilisateur décide.
 - **Scan quotidien** : `python -m app.daily_scan`, lancé par une tâche planifiée (cron), produit
-  l'analyse commune puis applique alertes et suivi automatique à chaque compte validé.
+  l'analyse commune puis envoie les alertes à chaque compte validé.
 - **Alertes** : nouvelles entrées dans le top, positions au stop / à l'objectif / à l'échéance,
   raison d'achat disparue (score sous `EXIT_SCORE`, 50 par défaut, ou sortie du top), secteur
-  au-delà de `MAX_SECTOR_PCT` % du portefeuille (40 par défaut), opérations du suivi automatique. Visibles dans l'application, et envoyées à l'adresse du compte
+  au-delà de `MAX_SECTOR_PCT` % du portefeuille (40 par défaut). Visibles dans l'application, et envoyées à l'adresse du compte
   si `SMTP_*` est renseigné (STARTTLS exigé). L'écran Compte indique la configuration détectée et
   envoie un e-mail de test. Une adresse Outlook, Hotmail ou Live ne peut pas servir d'expéditeur :
   Microsoft n'accepte plus l'authentification par mot de passe pour ces comptes.

@@ -77,8 +77,7 @@ class Portfolio(Base):
     initial_cash: Mapped[float] = mapped_column(Float)
     cash: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # Suivi automatique : après chaque scan, achète les meilleures opportunités et
-    # solde les positions arrivées au stop, à l'objectif ou à l'échéance.
+    # Ancien suivi automatique, supprimé : la colonne reste en base mais n'est plus lue.
     auto_follow: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     pea_opened_on: Mapped[str | None] = mapped_column(String(10), nullable=True)  # AAAA-MM-JJ
     positions: Mapped[list["Position"]] = relationship(cascade="all, delete-orphan")
@@ -116,7 +115,7 @@ class Alert(Base):
     __tablename__ = "alerts"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(16))  # entrée|stop|objectif|échéance|raison|secteur|auto
+    kind: Mapped[str] = mapped_column(String(16))  # entrée|stop|objectif|échéance|raison|secteur
     ticker: Mapped[str] = mapped_column(String(16))
     message: Mapped[str] = mapped_column(String(300))
     read: Mapped[bool] = mapped_column(Boolean, default=False)

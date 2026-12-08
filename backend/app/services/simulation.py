@@ -187,8 +187,6 @@ def portfolio_view(db: Session, user: User) -> dict:
         "realized_pnl": round(sum(t.realized_pnl or 0 for t in pf.trades), 2),
         "fees_paid": round(sum(t.fee for t in pf.trades), 2),
         "fee_rate": get_settings().order_fee_rate, "fee_label": default_fees().label(),
-        "auto_follow": pf.auto_follow,
-        "auto_follow_positions": get_settings().auto_follow_positions,
         "tax": tax_view(pf, total),
         "sectors": [{"sector": k, "value": round(v, 2), "pct": round(v / total * 100, 1) if total else 0.0}
                     for k, v in sorted(sectors.items(), key=lambda kv: -kv[1])],
