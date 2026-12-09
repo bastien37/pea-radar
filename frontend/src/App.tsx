@@ -9,6 +9,7 @@ import Etf from "./pages/Etf";
 import Login from "./pages/Login";
 import Simulation from "./pages/Simulation";
 import Stock from "./pages/Stock";
+import PositionWatch from "./PositionWatch";
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -37,6 +38,7 @@ export default function App() {
         <button className="ghost" onClick={logout}>Déconnexion</button>
       </header>
       <main>
+        <PositionWatch />
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/titre/:ticker" element={<Stock />} />

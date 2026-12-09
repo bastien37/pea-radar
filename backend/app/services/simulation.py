@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.fees import default_fees
-from app.market.provider import get_provider
+from app.market.provider import get_provider, live_quotes
 from app.models import Opportunity, Portfolio, Position, Scan, Trade, User
 from app.universe import load_tradable
 
@@ -135,6 +135,36 @@ def position_status(pos: Position) -> dict:
     elif pos.holding_days and elapsed is not None and elapsed >= pos.holding_days:
         trigger = "échéance"
     return {"price": price, "elapsed_days": elapsed, "trigger": trigger}
+
+
+MARKET_HOURS = (time(9, 0), time(17, 45))  # heure de Paris, clôture à 17 h 35 et délai de Yahoo
+
+
+def watch(db: Session, user: User, now: datetime | None = None) -> dict:
+    """Surveillance en séance : cours du moment des positions, stop franchi ou objectif atteint.
+
+    Aucune analyse ni aucun ordre : l'utilisateur est seulement prévenu.
+    """
+    from app.daily_scan import PARIS, is_trading_day  # import tardif : daily_scan → alerts → simulation
+
+    now = (now or datetime.now(UTC)).astimezone(PARIS)
+    market_open = is_trading_day(now.date()) and MARKET_HOURS[0] <= now.time() <= MARKET_HOURS[1]
+    positions = get_portfolio(db, user).positions
+    if not market_open or not positions:
+        return {"market_open": market_open, "positions": []}
+    quotes = live_quotes([p.ticker for p in positions])
+    rows = []
+    for p in positions:
+        if p.ticker not in quotes:
+            continue
+        price, low, day = quotes[p.ticker]
+        rows.append({
+            "ticker": p.ticker, "price": round(price, 4), "date": day,
+            "stop_loss": p.stop_loss, "target_price": p.target_price,
+            "below_stop": p.stop_loss is not None and min(low, price) <= p.stop_loss,
+            "above_target": p.target_price is not None and price >= p.target_price,
+        })
+    return {"market_open": True, "checked_at": now.strftime("%H:%M"), "positions": rows}
 
 
 def tax_view(pf: Portfolio, total_value: float) -> dict:

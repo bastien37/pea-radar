@@ -71,6 +71,12 @@ def _chronological(t) -> tuple:  # un achat antidaté se range à sa date, pas �
     return t.executed_at.replace(tzinfo=None), t.id
 
 
+@router.get("/watch")
+def watch(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    """Cours du moment des positions pendant la séance (stop franchi, objectif atteint)."""
+    return sim.watch(db, user)
+
+
 @router.get("/trades")
 def trades(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
     pf = sim.get_portfolio(db, user)

@@ -595,3 +595,24 @@ def test_reason_gone_and_sector_alerts(auth_client):
     assert any("score technique retombé à 20" in m for m in msgs)
     assert any(f"{top['sector']} pèse" in m for m in msgs)
     assert after_scan(scan_id) == []  # pas de doublon tant que non lues
+
+
+def test_watch_flags_stop_and_target_only_during_session(auth_client, monkeypatch):
+    from datetime import UTC, datetime
+
+    from app.services import simulation as sim
+    assert auth_client.get("/api/portfolio/watch").json()["positions"] == []
+    auth_client.post("/api/portfolio/orders", json={"ticker": "AIR.PA", "side": "buy", "quantity": 1})
+    auth_client.post("/api/portfolio/orders", json={"ticker": "BNP.PA", "side": "buy", "quantity": 1})
+    with SessionLocal() as db:
+        for p in db.scalars(select(Position)):
+            p.stop_loss, p.target_price = (1e6, None) if p.ticker == "AIR.PA" else (None, 0.01)
+        db.commit()
+        user = db.scalar(select(User))
+        wednesday_noon = datetime(2026, 12, 9, 11, tzinfo=UTC)
+        rows = {r["ticker"]: r for r in sim.watch(db, user, wednesday_noon)["positions"]}
+        assert rows["AIR.PA"]["below_stop"] and not rows["AIR.PA"]["above_target"]
+        assert rows["BNP.PA"]["above_target"] and not rows["BNP.PA"]["below_stop"]
+        sunday = sim.watch(db, user, datetime(2026, 12, 13, 11, tzinfo=UTC))
+        evening = sim.watch(db, user, datetime(2026, 12, 9, 18, tzinfo=UTC))
+        assert not sunday["market_open"] and not evening["market_open"] and sunday["positions"] == []

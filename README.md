@@ -225,6 +225,9 @@ fondamentaux et actualités non rejoués, exécution sans décalage de cours.
   saisit avec sa date (cours de clôture de ce jour-là, ou prix réellement payé).
 - **Frais** : taux unique (`ORDER_FEE_RATE`) ou par paliers (`ORDER_FEE_TIERS`, par exemple
   Crédit Agricole Invest Store Intégral : `500:0.0048,1000:0.0018` et `ORDER_FEE_RATE=0.0012`).
+- **Surveillance en séance** (fenêtre ouverte uniquement) : toutes les 5 minutes entre 9 h et
+  17 h 45, les cours du moment des positions (différés d'environ 15 min) sont comparés au stop et à
+  l'objectif ; un bandeau prévient. Rien n'est enregistré : l'historique des analyses n'est pas touché.
 - **Aucun ordre automatique** : l'appli n'achète ni ne vend jamais d'elle-même ; elle signale
   (alertes), l'utilisateur décide.
 - **Scan quotidien** : `python -m app.daily_scan`, lancé par une tâche planifiée (cron), produit

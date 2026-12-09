@@ -242,6 +242,19 @@ class StoredProvider:
             self._fresh_until.clear()
 
 
+def live_quotes(tickers: list[str]) -> dict[str, tuple[float, float, str]]:
+    """Cours du moment (différé d'environ 15 min chez Yahoo) : {ticker: (cours, plus bas du jour, date)}.
+
+    Rien n'est enregistré en base : l'historique servant aux analyses n'est pas touché.
+    """
+    if get_settings().data_provider == "synthetic":
+        data = get_provider().history(tickers)
+    else:
+        data = YahooChartProvider("5d").history(tickers)
+    return {t: (float(df["Close"].iloc[-1]), float(df["Low"].iloc[-1]), df.index[-1].strftime("%Y-%m-%d"))
+            for t, df in data.items() if not df.empty}
+
+
 _provider: StoredProvider | None = None
 
 
