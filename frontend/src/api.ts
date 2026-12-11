@@ -72,7 +72,7 @@ export interface Opportunity {
   };
 }
 
-/** Probabilité calibrée que le titre fasse mieux que l'ETF Euro Stoxx 50 sur l'horizon. */
+/** Probabilité calibrée que le titre fasse mieux que l'ETF de référence sur l'horizon. */
 export interface BeatIndex { probability_pct: number; base_rate_pct: number; horizon: number; skill_pct: number | null; model?: string }
 
 /** Règles appliquées par le scan, décidées par les mesures de fiabilité. */
@@ -117,7 +117,7 @@ export interface EtfRow {
 
 export interface ScanResult extends ScanInfo {
   opportunities: Opportunity[]; ranking: RankRow[];
-  market: { regime: Regime | null; etfs: EtfRow[]; issues: { ticker: string; name: string; reason: string }[];
+  market: { regime: Regime | null; benchmark: string; universe: string; etfs: EtfRow[]; issues: { ticker: string; name: string; reason: string }[];
             calibration?: Record<string, CalibrationReport>; policy?: ScanPolicy };
 }
 

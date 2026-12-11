@@ -101,7 +101,10 @@ backend/   FastAPI, SQLAlchemy, Alembic, environnement uv
   exonérées d'impôt sur les sociétés (SIIC, SIR belges, SOCIMI, FBI, REIT irlandaises) sont marquées
   non éligibles. Tous les cours sont en euros. Compositions relevées fin 2026 (bibliothèque
   `pytickersymbols`, Wikipédia, Euronext) : à vérifier auprès de son courtier.
-- **Référence** : ETF Amundi Euro Stoxx 50 II Acc (`MSE.PA`, capitalisant, éligible PEA, depuis
+- **Référence** : elle suit l'univers, pour ne pas comparer des actions parisiennes à un indice
+  européen. Univers parisien (défaut) → indice CAC 40 (`^FCHI`) et ETF Amundi CAC 40 (`CAC.PA`) ;
+  univers zone euro → Euro Stoxx 50 (`^STOXX50E`) et ETF Amundi Euro Stoxx 50 II Acc (`MSE.PA`,
+  capitalisant, éligible PEA, depuis
   2001) ; indice `^STOXX50E` avant sa création et pour le filtre de marché. L'ETF CAC 40 reste
   disponible dans l'écran ETF et la simulation.
 - **Actualités** : les titres de presse sont cherchés en français ; les sociétés étrangères en ont
@@ -131,7 +134,7 @@ dette / fonds propres et ROE donnent un score fondamental 0–100. Le score glob
 
 **Diversification** : le top 20 (`TOP_N`) est plafonné à 4 titres par secteur (`MAX_PER_SECTOR`).
 
-**Filtre de marché** : quand l'Euro Stoxx 50 est sous sa moyenne 200 séances, un bandeau le signale,
+**Filtre de marché** : quand l'indice de référence est sous sa moyenne 200 séances, un bandeau le signale,
 et le risque de chaque titre monte d'un cran.
 
 **Dates de résultats** : une publication dans les 10 jours est signalée sur la carte.
@@ -165,6 +168,10 @@ Fiabilité mesurée hors échantillon sur les 5 dernières années (chaque anné
 savait avant elle) : score de Brier comparé à « toujours le taux moyen » ; le meilleur modèle est
 retenu, avec l'effet de chaque facteur et le tableau annoncé / réalisé dans l'écran Simulation.
 Fondamentaux et actualité n'y entrent pas (ils ne se rejouent pas sur le passé).
+
+**Bilan en un coup d'œil** : en tête de « Fiabilité des prédictions » (écran Simulation), trois
+verdicts résument la probabilité calibrée, l'avis de l'IA et l'écart annoncé / constaté des
+recommandations arrivées à terme. Le détail suit dans les cartes.
 
 **Bilan de l'IA des actualités** (`analysis/news_eval.py`, `GET /api/opportunities/news-evaluation`) :
 chaque avis enregistré est confronté à l'écart entre le titre et l'ETF de référence sur les 20 séances
@@ -254,6 +261,9 @@ fondamentaux et actualités non rejoués, exécution sans décalage de cours.
 - Les indices (tickers commençant par `^`) sont téléchargés sur tout leur historique.
 - Les titres que le scan n'a pas pu noter (ticker périmé, cotation arrêtée) sont listés sous
   le top, pour corriger `sbf120.csv` ou `eurozone.csv`. La mise à jour des listes reste manuelle.
+- **Sauvegarde** : avant chaque scan quotidien, une copie datée de la base SQLite est écrite dans
+  `backend/backups/` (API `backup` de SQLite, cohérente même pendant une écriture), et les sept
+  plus récentes sont conservées. Rien n'est fait sous PostgreSQL : utiliser ses propres outils.
 - Nouvelle migration après modification de `models.py` :
   `uv run alembic revision --autogenerate -m "description"`.
 
@@ -273,33 +283,25 @@ fondamentaux et actualités non rejoués, exécution sans décalage de cours.
   sortie du modèle validée par un schéma strict et bornée avant d'influencer le score.
 - OpenAPI/Swagger désactivés en production.
 
-## Résultat du backtest (novembre 2026, cours réels)
+## Mesures à refaire
 
-Mesuré avant l'élargissement à la zone euro (SBF 120 seul, référence ETF CAC 40) — à refaire.
+Les chiffres publiés ici jusqu'au 11 décembre 2026 avaient été mesurés sur le SBF 120 seul,
+avant l'élargissement à la zone euro puis le retour à un univers parisien, et avant le
+changement de référence. Ils ne décrivaient plus ce que l'appli calcule : ils ont été retirés
+plutôt que laissés en l'état.
 
-Premier backtest sur 10 ans (2016-2026, 111 titres, réglages par défaut : 5 lignes,
-40 séances de détention, stop 2 × ATR, revue toutes les 5 séances, frais 0,5 %) :
+À refaire sur l'univers courant, dans cet ordre :
 
-| | Rendement annualisé | Perte maximale | Sharpe |
-|---|---|---|---|
-| Stratégie | **−2,6 %** | 46,7 % | −0,18 |
-| Univers équipondéré | +10,4 % | 40,4 % | 0,66 |
-| ETF CAC 40 | +9,2 % | 38,5 % | 0,60 |
+1. **Backtest** (écran Backtest) : 10 ans, réglages par défaut. Relever le rendement annualisé
+   de la stratégie, de l'univers équipondéré et de l'ETF de référence.
+2. **Validation walk-forward** (même écran, en bas) : relever les stratégies retenues, s'il y en a.
+3. **Calibration** : elle se recalcule à chaque scan ; relever le gain de Brier à 40 séances dans
+   l'écran Simulation.
 
-**Le score ne bat pas l'achat de l'indice.** Positions gagnantes : 34 %, 62 % sorties au stop,
-résultat moyen par position −0,3 %.
-
-Deux variantes pour comprendre :
-
-- **Sans stop** (2 × ATR → 10 × ATR) : −2,6 % par an, inchangé. Le stop n'est pas la cause ;
-  les positions gagnantes passent à 49 %, soit un pile ou face.
-- **Rotation lente** (détention 120 séances, revue toutes les 20 séances, sans stop) : +4,3 %
-  par an, 75 ordres au lieu de 349. Les frais et la rotation coûtaient environ 7 points par an,
-  mais même corrigé, le résultat reste sous l'indice.
-
-Conclusion : le score technique n'a pas d'avantage démontré sur cette période. Les estimations
-de gain affichées sur les cartes restent valables comme statistiques descriptives du passé,
-mais rien ne montre qu'elles se réalisent en stratégie.
+Ce que montrait la dernière mesure valable (SBF 120, 2016-2026, référence CAC 40) : la stratégie
+rendait −2,6 % par an contre +10,4 % pour l'univers équipondéré et +9,2 % pour l'ETF, et aucune
+des quatre stratégies de la validation walk-forward n'était retenue. Rien n'indique que le
+changement d'univers y change quoi que ce soit, mais c'est à vérifier.
 
 ## Validation walk-forward
 

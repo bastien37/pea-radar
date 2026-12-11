@@ -8,7 +8,7 @@ from app.db import get_db
 from app.market.provider import get_provider
 from app.models import Opportunity, Scan, User
 from app.security import get_current_user
-from app.universe import BENCHMARK_ETF, INDEX_TICKER
+from app.universe import BENCHMARK_ETF, BENCHMARK_LABEL, INDEX_TICKER
 
 router = APIRouter(tags=["scans"])
 
@@ -32,7 +32,9 @@ def _scan_out(scan: Scan, full: bool = True) -> dict:
     if full:
         out["opportunities"] = [_opp_out(o) for o in scan.opportunities]
         out["ranking"] = scan.ranking
-        out["market"] = {"regime": None, "etfs": [], "issues": [], **(scan.market or {})}
+        out["market"] = {"regime": None, "benchmark": BENCHMARK_LABEL, "universe": "", "etfs": [],
+                         "issues": [],
+                         **(scan.market or {})}
     return out
 
 

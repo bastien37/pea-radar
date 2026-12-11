@@ -18,14 +18,16 @@ from pathlib import Path
 from app.config import get_settings
 
 _DATA = Path(__file__).parent / "data"
-# Référence : la zone euro. Filtre de tendance sur l'Euro Stoxx 50 ; ETF Amundi Euro Stoxx 50 II
-# (capitalisant, éligible PEA, depuis 2001) pour mesurer si un titre fait mieux que le marché.
 # Symboles acceptés par l'API (ex. AIR.PA, NDA-FI.HE) ; tout symbole est aussi vérifié dans l'univers.
 TICKER_PATTERN = r"^[A-Z0-9][A-Z0-9-]{0,8}\.[A-Z]{2}$"
-INDEX_TICKER = "^STOXX50E"
-INDEX_LABEL = "Euro Stoxx 50"
-BENCHMARK_ETF = "MSE.PA"
-BENCHMARK_LABEL = "ETF Euro Stoxx 50"
+# Référence : le marché qu'on achèterait à la place des titres notés. Elle suit l'univers, sinon
+# on comparerait des actions parisiennes à un indice européen. Indice pour le filtre de tendance,
+# ETF capitalisant éligible PEA pour mesurer si un titre fait mieux que le marché. Lue à l'import :
+# changer UNIVERSE_PARIS_ONLY demande un redémarrage, comme pour l'univers.
+_PARIS = ("^FCHI", "CAC 40", "CAC.PA", "ETF CAC 40")
+_ZONE_EURO = ("^STOXX50E", "Euro Stoxx 50", "MSE.PA", "ETF Euro Stoxx 50")
+INDEX_TICKER, INDEX_LABEL, BENCHMARK_ETF, BENCHMARK_LABEL = (
+    _PARIS if get_settings().universe_paris_only else _ZONE_EURO)
 
 
 @dataclass(frozen=True)

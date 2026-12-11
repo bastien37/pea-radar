@@ -1,5 +1,7 @@
 """Migrations, cours en base, alertes, planificateur, fiscalité, backtest."""
 
+import sqlite3
+from contextlib import closing
 from datetime import date, datetime, timedelta
 
 import pandas as pd
@@ -190,7 +192,7 @@ def test_backtest_api(auth_client):
     assert bt["status"] == "done", bt["error"]
     res = bt["result"]
     assert res["params"]["positions"] == 4 and res["params"]["fee_rate"] == 0.005
-    assert "ETF Euro Stoxx 50 (dividendes réinvestis)" in res["metrics"] and res["trades"]["count"] > 0
+    assert "ETF CAC 40 (dividendes réinvestis)" in res["metrics"] and res["trades"]["count"] > 0
     assert len(res["curve"]) > 100 and len(res["yearly"]) >= 5
     assert get_provider().last_price("AIR.PA") is not None
 
@@ -245,7 +247,7 @@ def test_walkforward_api_is_separate_from_backtests(auth_client):
     wf = auth_client.get("/api/backtests/walkforward/latest").json()
     assert wf["status"] == "done", wf["error"]
     names = [s["name"] for s in wf["result"]["strategies"]]
-    assert names[-2:] == ["Univers équipondéré", "ETF Euro Stoxx 50"] and "Score PEA Radar" in names
+    assert names[-2:] == ["Univers équipondéré", "ETF CAC 40"] and "Score PEA Radar" in names
     assert wf["result"]["params"]["fee_rate"] == 0.005
     assert auth_client.get("/api/backtests/latest").json() is None  # pas mélangé aux backtests
 
@@ -616,3 +618,33 @@ def test_watch_flags_stop_and_target_only_during_session(auth_client, monkeypatc
         sunday = sim.watch(db, user, datetime(2026, 12, 13, 11, tzinfo=UTC))
         evening = sim.watch(db, user, datetime(2026, 12, 9, 18, tzinfo=UTC))
         assert not sunday["market_open"] and not evening["market_open"] and sunday["positions"] == []
+
+
+def test_daily_backup_keeps_seven_days(tmp_path, monkeypatch):
+    """La sauvegarde garde une copie par jour, les sept plus récentes."""
+    from sqlalchemy import create_engine, text
+
+    import app.db as appdb
+    url = f"sqlite:///{tmp_path}/pea_radar.db"
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE t (v integer)"))
+        conn.execute(text("INSERT INTO t VALUES (42)"))
+    monkeypatch.setattr(appdb, "engine", engine)
+    monkeypatch.setattr(appdb, "_is_sqlite", True)
+    folder = tmp_path / "backups"
+    for day in range(1, 10):  # neuf sauvegardes antérieures
+        (folder).mkdir(exist_ok=True)
+        (folder / f"pea_radar-2026-01-{day:02d}.db").write_bytes(b"ancienne")
+
+    saved = appdb.backup_database()
+    assert saved is not None and saved.name.startswith("pea_radar-")
+    kept = sorted(p.name for p in folder.glob("pea_radar-*.db"))
+    assert len(kept) == 7 and kept[-1] == saved.name
+    assert "pea_radar-2026-01-01.db" not in kept  # les plus anciennes sont effacées
+    with closing(sqlite3.connect(saved)) as copy:  # la copie est une base lisible
+        assert copy.execute("SELECT v FROM t").fetchone()[0] == 42
+    assert appdb.backup_database() == saved  # deux fois le même jour : une seule copie
+
+    monkeypatch.setattr(appdb, "_is_sqlite", False)
+    assert appdb.backup_database() is None  # PostgreSQL : rien à faire ici

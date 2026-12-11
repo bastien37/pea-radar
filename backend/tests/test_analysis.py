@@ -138,9 +138,9 @@ def test_backtest_accounting():
     p = SyntheticProvider()
     u = dict(list(load_universe().items())[:30])
     r = run_backtest(p.history(list(u)), {t: s.sector for t, s in u.items()},
-                     p.history(["^STOXX50E"])["^STOXX50E"], None, BacktestParams(years=6, market_filter=False))
+                     p.history(["^FCHI"])["^FCHI"], None, BacktestParams(years=6, market_filter=False))
     assert r["trades"]["count"] > 20 and 0 <= r["trades"]["exposure_pct"] <= 100
-    assert set(r["metrics"]) == {"Stratégie", "Univers équipondéré", "Euro Stoxx 50 (hors dividendes)"}
+    assert set(r["metrics"]) == {"Stratégie", "Univers équipondéré", "CAC 40 (hors dividendes)"}
     assert all(row["Stratégie"] > 0 for row in r["curve"])
     # sans frais ni stop serré, aucune perte ne peut dépasser l'amplitude des cours
     free = run_backtest(p.history(list(u)), {t: s.sector for t, s in u.items()}, None, None,

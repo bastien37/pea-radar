@@ -33,7 +33,14 @@ from app.market.provider import get_provider
 from app.models import Opportunity, Scan, utcnow
 from app.news.fetch import fetch_headlines
 from app.news.llm import NewsQuota, analyse_news, headlines_key
-from app.universe import BENCHMARK_ETF, INDEX_LABEL, INDEX_TICKER, load_etfs, load_universe
+from app.universe import (
+    BENCHMARK_ETF,
+    BENCHMARK_LABEL,
+    INDEX_LABEL,
+    INDEX_TICKER,
+    load_etfs,
+    load_universe,
+)
 
 log = logging.getLogger(__name__)
 MIN_HISTORY = 260
@@ -92,7 +99,7 @@ def analyse_universe(histories: dict[str, pd.DataFrame]) -> tuple[list[dict], di
 
 
 def market_regime(index: pd.DataFrame | None) -> dict | None:
-    """Tendance de fond de l'Euro Stoxx 50 : au-dessus ou en dessous de sa moyenne 200 séances."""
+    """Tendance de fond de l'indice de référence : au-dessus ou sous sa moyenne 200 séances."""
     if index is None or len(index) < 200:
         return None
     close, avg = float(index["Close"].iloc[-1]), float(sma(index["Close"], 200).iloc[-1])
@@ -320,7 +327,12 @@ def run_scan(scan_id: int) -> None:
         with SessionLocal() as db:
             scan = db.get(Scan, scan_id)
             scan.ranking = ranking
-            scan.market = {"regime": market, "etfs": etf_table(histories),
+            markets = sorted({s.market for s in universe.values()})
+            scan.market = {"regime": market, "benchmark": BENCHMARK_LABEL,
+                           "universe": f"{len(universe)} actions éligibles au PEA " + (
+                               "cotées à Paris" if markets == ["France"]
+                               else "de la zone euro (" + ", ".join(markets) + ")"),
+                           "etfs": etf_table(histories),
                            "issues": universe_issues(histories, ranking),
                            "calibration": {str(h): r for h, r in cal.reports.items()},
                            "policy": {

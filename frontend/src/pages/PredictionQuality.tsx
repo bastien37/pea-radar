@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, type CalibrationReport, type Latest, type NewsEvaluation, pct } from "../api";
+import {
+  api, type CalibrationReport, type Latest, type NewsEvaluation, pct, type Track,
+} from "../api";
 
 const fr = (n: number | null | undefined, digits = 1) =>
   n == null ? "—" : n.toLocaleString("fr-FR", { maximumFractionDigits: digits });
@@ -11,7 +13,47 @@ const NEWS_VERDICT: Record<NewsEvaluation["verdict"], [string, string]> = {
   "sans effet démontré": ["warn", "Aucun lien démontré entre l'avis de l'IA et la performance qui a suivi : le bonus d'actualité ajoute du bruit au score."],
 };
 
-function Calibration({ reports }: { reports: Record<string, CalibrationReport> }) {
+/** Les trois verdicts en un coup d'œil : le détail est dans les cartes qui suivent. */
+function Verdicts({ reports, news, track, benchmark }: {
+  reports: Record<string, CalibrationReport> | null;
+  news: NewsEvaluation | null;
+  track: Track | null;
+  benchmark: string;
+}) {
+  const r = reports?.["40"] ?? (reports ? Object.values(reports)[0] : undefined);
+  const s = track?.summary;
+  const line = (ok: boolean | null, label: string, text: string) => (
+    <li key={label}>
+      <span className={`tag ${ok === null ? "" : ok ? "pos" : "neg"}`}>
+        {ok === null ? "à mesurer" : ok ? "utile" : "sans valeur"}
+      </span>{" "}
+      <strong>{label}</strong> — {text}
+    </li>
+  );
+  return (
+    <ul className="card verdicts">
+      {line(r ? r.skill_pct > 1 : null, "Probabilité de battre l'" + benchmark,
+        r ? (r.skill_pct > 1
+          ? `mieux que « toujours le taux moyen » de ${r.skill_pct.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} % à ${r.horizon ?? 40} séances.`
+          : "aucun modèle ne fait mieux que « toujours le taux moyen » : les probabilités des cartes n'informent pas.")
+        : "sera mesurée au prochain scan.")}
+      {line(news ? (news.verdict === "utile" ? true : news.verdict === "insuffisant" ? null : false) : null,
+        "Avis de l'IA sur l'actualité",
+        news ? (news.verdict === "insuffisant"
+          ? `${news.samples} avis arrivés à terme sur les 60 nécessaires.`
+          : `verdict « ${news.verdict} » sur ${news.samples} avis arrivés à terme.`)
+        : "pas encore d'avis enregistré.")}
+      {line(s && s.closed > 0 ? (s.avg_outcome_pct ?? 0) > 0 : null, "Recommandations passées",
+        s && s.closed > 0
+          ? `${s.closed} arrivées à terme sur ${s.total} : ${pct(s.avg_outcome_pct ?? 0, 2)} en moyenne, contre ${pct(s.avg_expected_pct ?? 0, 2)} annoncés.`
+          : "aucune arrivée à terme : lance un scan et laisse passer l'horizon.")}
+    </ul>
+  );
+}
+
+function Calibration({ reports, benchmark }: {
+  reports: Record<string, CalibrationReport>; benchmark: string;
+}) {
   const horizons = Object.keys(reports).sort((a, b) => Number(a) - Number(b));
   const [h, setH] = useState(horizons.includes("40") ? "40" : horizons[0]);
   const r = reports[h];
@@ -20,7 +62,7 @@ function Calibration({ reports }: { reports: Record<string, CalibrationReport> }
   return (
     <div className={`card ${useful ? "ok" : "warn"}`}>
       <header className="row">
-        <h3>Fiabilité de la probabilité « faire mieux que l'ETF Euro Stoxx 50 »</h3>
+        <h3>Fiabilité de la probabilité « faire mieux que l'{benchmark} »</h3>
         <label className="small">Horizon{" "}
           <select value={h} onChange={(e) => setH(e.target.value)}>
             {horizons.map((x) => <option key={x} value={x}>{x} séances</option>)}
@@ -77,18 +119,18 @@ function Calibration({ reports }: { reports: Record<string, CalibrationReport> }
   );
 }
 
-function News({ ev }: { ev: NewsEvaluation }) {
+function News({ ev, benchmark }: { ev: NewsEvaluation; benchmark: string }) {
   const [cls, text] = NEWS_VERDICT[ev.verdict];
   return (
     <div className={`card ${cls}`}>
       <h3>L'avis de l'IA sur l'actualité est-il utile ?</h3>
       <p className="small">
-        Chaque avis est confronté à ce que le titre a fait face à l'ETF Euro Stoxx 50 pendant les {ev.horizon} séances
+        Chaque avis est confronté à ce que le titre a fait face à l'{benchmark} pendant les {ev.horizon} séances
         suivantes (un avis par titre toutes les 4 semaines). {ev.samples} avis arrivés à terme, {ev.pending} en attente.
       </p>
       <p className="small"><strong>{text}</strong></p>
       <table>
-        <thead><tr><th>Avis de l'IA</th><th>Avis</th><th>Écart moyen avec l'ETF</th><th>A battu l'ETF</th></tr></thead>
+        <thead><tr><th>Avis de l'IA</th><th>Avis</th><th>Écart moyen</th><th>A battu la référence</th></tr></thead>
         <tbody>
           {(["positif", "neutre", "négatif"] as const).map((k) => {
             const g = ev.groups[k];
@@ -112,17 +154,24 @@ function News({ ev }: { ev: NewsEvaluation }) {
 export default function PredictionQuality() {
   const [reports, setReports] = useState<Record<string, CalibrationReport> | null>(null);
   const [news, setNews] = useState<NewsEvaluation | null>(null);
+  const [track, setTrack] = useState<Track | null>(null);
+  const [benchmark, setBenchmark] = useState("ETF de référence");
   useEffect(() => {
-    api.get<Latest>("/scans/latest").then((l) => setReports(l.result?.market?.calibration ?? null)).catch(() => undefined);
+    api.get<Latest>("/scans/latest").then((l) => {
+      setReports(l.result?.market?.calibration ?? null);
+      if (l.result?.market?.benchmark) setBenchmark(l.result.market.benchmark);
+    }).catch(() => undefined);
     api.get<NewsEvaluation>("/opportunities/news-evaluation").then(setNews).catch(() => undefined);
+    api.get<Track>("/opportunities/track").then(setTrack).catch(() => undefined);
   }, []);
   return (
     <>
       <h2>Fiabilité des prédictions</h2>
+      <Verdicts reports={reports} news={news} track={track} benchmark={benchmark} />
       {reports && Object.keys(reports).length > 0
-        ? <Calibration reports={reports} />
+        ? <Calibration reports={reports} benchmark={benchmark} />
         : <p className="card muted">La fiabilité des probabilités sera mesurée au prochain scan.</p>}
-      {news && <News ev={news} />}
+      {news && <News ev={news} benchmark={benchmark} />}
     </>
   );
 }

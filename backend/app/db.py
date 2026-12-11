@@ -1,4 +1,7 @@
+import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 from sqlalchemy import create_engine, event
@@ -31,6 +34,29 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 def get_db() -> Iterator[Session]:
     with SessionLocal() as session:
         yield session
+
+
+BACKUP_KEEP = 7
+
+
+def backup_database() -> Path | None:
+    """Copie datée de la base, en gardant les BACKUP_KEEP plus récentes.
+
+    Rien à faire hors SQLite : un PostgreSQL se sauvegarde avec ses propres outils.
+    """
+    if not _is_sqlite or not engine.url.database:
+        return None
+    source = Path(engine.url.database)
+    if not source.exists():
+        return None
+    folder = source.parent / "backups"
+    folder.mkdir(exist_ok=True)
+    target = folder / f"{source.stem}-{date.today():%Y-%m-%d}.db"
+    with closing(sqlite3.connect(source)) as src, closing(sqlite3.connect(target)) as copy:
+        src.backup(copy)  # cohérent même pendant une écriture, contrairement à une copie de fichier
+    for old in sorted(folder.glob(f"{source.stem}-????-??-??.db"))[:-BACKUP_KEEP]:
+        old.unlink()
+    return target
 
 
 def init_db() -> None:

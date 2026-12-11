@@ -64,7 +64,7 @@ function NewsBlock({ news }: { news: News }) {
   );
 }
 
-function OpportunityCard({ o }: { o: Opportunity }) {
+function OpportunityCard({ o, benchmark }: { o: Opportunity; benchmark: string }) {
   const d = o.details;
   const est = d.estimate;
   const f = d.fundamentals ?? {};
@@ -113,7 +113,7 @@ function OpportunityCard({ o }: { o: Opportunity }) {
       </div>
       {d.beat_index && (
         <p className="small beat" title="Probabilité calibrée sur l'historique du score technique (voir Simulation › Fiabilité des prédictions)">
-          Faire mieux que l'ETF Euro Stoxx 50 en {d.beat_index.horizon} séances :{" "}
+          Faire mieux que l'{benchmark} en {d.beat_index.horizon} séances :{" "}
           <strong className={d.beat_index.probability_pct > d.beat_index.base_rate_pct ? "pos" : "neg"}>
             {d.beat_index.probability_pct.toLocaleString("fr-FR")} %</strong>
           <span className="muted"> (en moyenne {d.beat_index.base_rate_pct.toLocaleString("fr-FR")} %
@@ -185,13 +185,13 @@ function Validation({ bt, wf }: { bt: Backtest | null | undefined; wf: WalkForwa
   );
 }
 
-function PolicyLine({ p }: { p: ScanPolicy }) {
+function PolicyLine({ p, benchmark }: { p: ScanPolicy; benchmark: string }) {
   const skill = p.ranking_skill_pct?.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
   return (
     <p className="muted small">
       Classement :{" "}
       {p.ranking_by_probability
-        ? <>par probabilité de faire mieux que l'ETF Euro Stoxx 50 en {p.ranking_horizon} séances (fiable hors échantillon, gain {skill} %), puis par note</>
+        ? <>par probabilité de faire mieux que l'{benchmark} en {p.ranking_horizon} séances (fiable hors échantillon, gain {skill} %), puis par note</>
         : <>par note (la probabilité de battre l'ETF n'est pas fiable hors échantillon{skill != null && ` : gain ${skill} %`})</>}
       {" · "}Bonus d'actualité :{" "}
       {p.news_bonus
@@ -235,6 +235,7 @@ export default function Dashboard() {
   const running = cur?.status === "pending" || cur?.status === "running";
   const result = data?.result;
   const regime = result?.market?.regime;
+  const benchmark = result?.market?.benchmark || "ETF de référence";
   const markRead = () => api.post("/alerts/read").then(() => setAlerts([])).catch(() => undefined);
 
   return (
@@ -243,10 +244,10 @@ export default function Dashboard() {
         <div>
           <h1>Actions</h1>
           <p className="muted">
-            Actions de la zone euro éligibles au PEA (SBF 120, DAX, MDAX, AEX, AMX, BEL 20, FTSE MIB, IBEX 35, PSI, ATX, ISEQ 20, OMX Helsinki 25) · les ETF ont <Link to="/etf">leur propre écran</Link>
+            {result?.market?.universe || "Actions éligibles au PEA"} · les ETF ont <Link to="/etf">leur propre écran</Link>
             {result?.finished_at && ` · analyse mise à jour chaque jour de bourse, dernière le ${new Date(result.finished_at).toLocaleString("fr-FR")}`}
           </p>
-          {result?.market.policy && <PolicyLine p={result.market.policy} />}
+          {result?.market.policy && <PolicyLine p={result.market.policy} benchmark={benchmark} />}
         </div>
         <div className="actions">
           <Tuto topic="opportunite" />
@@ -287,7 +288,9 @@ export default function Dashboard() {
       {!result && !running && <p className="card muted">Aucune analyse pour l'instant : elle est lancée automatiquement chaque jour de bourse à partir de 9 h, tant que l'appli est ouverte.</p>}
       {result && (
         <>
-          <div className="grid">{result.opportunities.map((o) => <OpportunityCard key={o.id} o={o} />)}</div>
+          <div className="grid">
+            {result.opportunities.map((o) => <OpportunityCard key={o.id} o={o} benchmark={benchmark} />)}
+          </div>
           {result.market?.issues?.length > 0 && (
             <p className="card warn small">
               <strong>{result.market.issues.length} titre{result.market.issues.length > 1 ? "s" : ""} non noté

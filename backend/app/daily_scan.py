@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 
 from app.config import get_settings
-from app.db import SessionLocal, init_db
+from app.db import SessionLocal, backup_database, init_db
 from app.models import Scan
 from app.services.alerts import try_send
 
@@ -78,6 +78,12 @@ def scan_due(now: datetime | None = None) -> bool:
 
 def daily_scan() -> Scan:
     from app.services.scanner import run_scan  # pandas n'est chargé que si un scan part
+
+    try:  # une sauvegarde ratée ne doit pas empêcher le scan
+        if (saved := backup_database()) is not None:
+            log.info("Base sauvegardée dans %s", saved)
+    except OSError:
+        log.exception("Sauvegarde de la base impossible")
 
     with SessionLocal() as db:
         for stale in db.scalars(select(Scan).where(Scan.status.in_(("pending", "running")))):
